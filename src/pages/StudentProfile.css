@@ -1,0 +1,317 @@
+/* Main Student Profile Page */
+.student-profile-page {
+  min-height: 100vh;
+  padding: 30px;
+  background: #f4f7fb;
+  color: #1e293b;
+  font-family: Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+/* Back Button */
+.profile-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  margin-bottom: 25px;
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #dbe3ed;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.profile-back-button:hover {
+  background: #eaf0f8;
+}
+
+/* Student Header */
+.student-profile-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 25px;
+  padding: 28px;
+  margin-bottom: 25px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.04);
+}
+
+.student-profile-header h1 {
+  margin: 0 0 12px;
+  color: #172554;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.student-profile-header p {
+  margin: 7px 0;
+  color: #64748b;
+  font-size: 15px;
+}
+
+/* Schedule Class Button Area */
+.profile-schedule-button {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.profile-schedule-button .student-session-manager {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.profile-schedule-button .add-student-btn {
+  padding: 13px 22px;
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.profile-schedule-button .add-student-btn:hover {
+  background: #1d4ed8;
+}
+
+/* Student Details Section */
+.student-profile-details,
+.student-profile-sessions {
+  padding: 25px;
+  margin-bottom: 25px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.04);
+}
+
+.student-profile-details h2,
+.student-profile-sessions h2 {
+  margin: 0 0 22px;
+  color: #172554;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+/* Details Grid */
+.profile-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.profile-details-grid p {
+  margin: 0;
+  padding: 16px;
+  background: #f8fafc;
+  border: 1px solid #edf2f7;
+  border-radius: 10px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.profile-details-grid strong {
+  color: #334155;
+}
+
+/* Tuition Cards */
+.profile-tuition-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.profile-tuition-card {
+  padding: 22px;
+  background: #ffffff;
+  border: 1px solid #dbe5f0;
+  border-left: 4px solid #2563eb;
+  border-radius: 12px;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  overflow-wrap: anywhere;
+}
+
+.profile-tuition-card:hover {
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+  transform: translateY(-2px);
+}
+
+.profile-tuition-card h3 {
+  margin: 0 0 18px;
+  color: #1d4ed8;
+  font-size: 19px;
+}
+
+.profile-tuition-card p {
+  margin: 12px 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.profile-tuition-card strong {
+  color: #334155;
+}
+
+.profile-tuition-card a {
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.profile-tuition-card a:hover {
+  text-decoration: underline;
+}
+
+/* Empty State */
+.student-profile-sessions > p {
+  padding: 20px;
+  background: #f8fafc;
+  border-radius: 10px;
+  color: #64748b;
+  text-align: center;
+}
+
+/* Schedule Form Overlay */
+.student-profile-page .student-form-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.6);
+  overflow-y: auto;
+}
+
+.student-profile-page .student-form-card {
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  padding: 28px;
+  background: #ffffff;
+  border-radius: 16px;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.student-profile-page .student-form-card h2 {
+  margin-top: 0;
+  color: #172554;
+}
+
+.student-profile-page .student-form-card form > label {
+  display: block;
+  margin: 15px 0 7px;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.student-profile-page .student-form-card input:not([type="checkbox"]),
+.student-profile-page .student-form-card select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1e293b;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+
+.student-profile-page .student-form-card input:focus,
+.student-profile-page .student-form-card select:focus {
+  outline: 2px solid #bfdbfe;
+  border-color: #2563eb;
+}
+
+.student-profile-page .student-form-card .subject-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 10px 0;
+  color: #475569;
+}
+
+.student-profile-page .student-form-card .student-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 25px;
+}
+
+.student-profile-page .student-form-actions button {
+  padding: 11px 18px;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.student-profile-page .student-form-actions button[type="submit"] {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.student-profile-page .student-form-actions button[type="button"] {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.student-profile-page .session-error {
+  color: #dc2626;
+  font-size: 14px;
+}
+
+/* Mobile Responsive */
+@media (max-width: 768px) {
+  .student-profile-page {
+    padding: 16px;
+  }
+
+  .student-profile-header {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 20px;
+  }
+
+  .student-profile-header h1 {
+    font-size: 23px;
+  }
+
+  .profile-schedule-button {
+    justify-content: flex-start;
+  }
+
+  .profile-details-grid,
+  .profile-tuition-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .student-profile-details,
+  .student-profile-sessions {
+    padding: 18px;
+  }
+
+  .profile-tuition-card {
+    padding: 18px;
+  }
+
+  .student-profile-page .student-form-card {
+    padding: 20px;
+  }
+}
