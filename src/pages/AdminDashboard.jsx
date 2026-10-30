@@ -1,34 +1,20 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom'; 
-import ScheduleClasses from './ScheduleClasses';
-import StudentDashboard from './StudentDashboard';
+import { useNavigate } from 'react-router-dom';
 
 function AdminDashboard({
-  
-  scheduledClasses,
-  setScheduledClasses,
-  teachers,
+  scheduledClasses = [],
+  teachers = [],
   setTeachers,
-  students,
+  students = [],
   setStudents,
-  currentUser,
-  subjects,
+  subjects = [],
   setSubjects
 }) {
-  // Admin menu navigation
   const [activeMenu, setActiveMenu] = useState('Dashboard');
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    navigate('/login')
-  }
-
-  
-
   // Student states
   const [showStudentForm, setShowStudentForm] = useState(false);
-  const [studentStep, setStudentStep] = useState(1);
-
   const [studentName, setStudentName] = useState('');
   const [studentClass, setStudentClass] = useState('');
   const [studentAge, setStudentAge] = useState('');
@@ -37,9 +23,8 @@ function AdminDashboard({
   const [studentAddress, setStudentAddress] = useState('');
   const [studentEmail, setStudentEmail] = useState('');
   const [studentPassword, setStudentPassword] = useState('');
-  const [studentSearch, setStudentSearch] = useState("");
-  const [selectedStudent, setSelectedStudent] = useState(null);
-  
+  const [studentSearch, setStudentSearch] = useState('');
+
   // Subject states
   const [subjectName, setSubjectName] = useState('');
   const [editSubject, setEditSubject] = useState(null);
@@ -50,121 +35,70 @@ function AdminDashboard({
   const [teacherPassword, setTeacherPassword] = useState('');
   const [teacherSubjects, setTeacherSubjects] = useState([]);
 
- 
+  // Logout
+  const handleLogout = () => {
+    navigate('/login');
+  };
 
   // Add Student
   const addStudent = (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  const newStudent = {
-    id: Date.now(),
-
-    // Page 1: Student Details
-    name: studentName,
-    studentClass: studentClass,
-    age: studentAge,
-    whatsapp: studentWhatsApp,
-    alternativeMobile: studentAlternativeMobile,
-    address: studentAddress,
-    email: studentEmail,
-    password: studentPassword,
-    enrollments: [],
-
-  };
-
-  setStudents((prev) => [...prev, newStudent]);
-
-  // Reset the form
-  setStudentName("");
-  setStudentClass("");
-  setStudentAge("");
-  setStudentWhatsApp("");
-  setStudentAlternativeMobile("");
-  setStudentAddress("");
-  setStudentEmail("");
-  setStudentPassword("");
-}
-
-const addSessionToStudent = (newSession) => {
-  setStudents((previous) =>
-    previous.map((student) =>
-      student.id === newSession.studentId
-        ? {
-            ...student,
-            enrollments: [
-              ...(student.enrollments || []),
-              newSession,
-            ],
-          }
-        : student
-    )
-  );
-
-  
-  setSelectedStudent((previous) =>
-    previous && previous.id === newSession.studentId
-      ? {
-          ...previous,
-          enrollments: [
-            ...(previous.enrollments || []),
-            newSession,
-          ],
-        }
-      : previous
-  );
-};
-  
-
-  
-
-  // Add Subject
- const addSubject = (e) => {
-  e.preventDefault();
-
-  if (!subjectName.trim()) return;
-
-  if (editSubject !== null) {
-    setSubjects((prev) =>
-      prev.map((subject) =>
-        subject.id === editSubject
-          ? { ...subject, name: subjectName.trim() }
-          : subject
-      )
-    );
-
-    setEditSubject(null);
-  } else {
-    const newSubject = {
+    const newStudent = {
       id: Date.now(),
-      name: subjectName.trim(),
+      name: studentName,
+      studentClass,
+      age: studentAge,
+      whatsapp: studentWhatsApp,
+      alternativeMobile: studentAlternativeMobile,
+      address: studentAddress,
+      email: studentEmail,
+      password: studentPassword,
+      enrollments: [],
     };
 
-    setSubjects((prev) => [...prev, newSubject]);
-  }
+    setStudents((prev) => [...prev, newStudent]);
 
-  setSubjectName('');
-};
-const handleEditSubject = (subject) => {
+    setStudentName('');
+    setStudentClass('');
+    setStudentAge('');
+    setStudentWhatsApp('');
+    setStudentAlternativeMobile('');
+    setStudentAddress('');
+    setStudentEmail('');
+    setStudentPassword('');
 
-  setSubjectName(subject.name);
+    setShowStudentForm(false);
+  };
 
-  setEditSubject(subject.id);
+  // Add or Edit Subject
+  const addSubject = (e) => {
+    e.preventDefault();
 
-};
+    if (!subjectName.trim()) return;
 
-const deleteSubject = (id) => {
+    if (editSubject !== null) {
+      setSubjects((prev) =>
+        prev.map((subject) =>
+          subject.id === editSubject
+            ? { ...subject, name: subjectName.trim() }
+            : subject
+        )
+      );
 
-  setSubjects((prev) => prev.filter((subject) => subject.id !== id));
+      setEditSubject(null);
+    } else {
+      const newSubject = {
+        id: Date.now(),
+        name: subjectName.trim(),
+      };
 
-  if (editSubject=== id) {
-
-    setEditSubject(null);
+      setSubjects((prev) => [...prev, newSubject]);
+    }
 
     setSubjectName('');
+  };
 
-  }
-
-};
   // Add Teacher
   const addTeacher = (e) => {
     e.preventDefault();
@@ -185,586 +119,686 @@ const deleteSubject = (id) => {
     setTeacherSubjects([]);
   };
 
-  // Toggle selected subjects
-  const toggleSubject = (subjectName, selected, currentSubjects, setCurrentSubjects) => {
+  // Toggle Teacher Subjects
+  const toggleSubject = (name, selected, setCurrentSubjects) => {
     if (selected) {
       setCurrentSubjects((prev) =>
-        prev.includes(subjectName) ? prev : [...prev, subjectName]
+        prev.includes(name) ? prev : [...prev, name]
       );
     } else {
       setCurrentSubjects((prev) =>
-        prev.filter((name) => name !== subjectName)
+        prev.filter((item) => item !== name)
       );
     }
   };
 
   return (
-  <div className="admin-layout">
-    <aside className="admin-sidebar">
-      <h2 className="sidebar-logo">Tutas LMS</h2>
+    <div className="admin-layout">
 
-      <button onClick={() => setActiveMenu('Dashboard')}>Dashboard</button>
-      <button onClick={() => setActiveMenu('Students')}>Students</button>
-      <button onClick={() => setActiveMenu('Teachers')}>Teachers</button>
-      <button onClick={() => setActiveMenu('Subjects')}>Subjects</button>
-      <button onClick={() => setActiveMenu('Sessions')}>Sessions</button>
-      <button onClick={handleLogout}>Logout</button>
-    </aside>
+      {/* Sidebar */}
+      <aside className="admin-sidebar">
+        <h2 className="sidebar-logo">Tutas LMS</h2>
 
-    
-  <main className="admin-content">
-      {/* Keep your existing heading and all page sections here */}
-    
+        <button onClick={() => setActiveMenu('Dashboard')}>
+          Dashboard
+        </button>
 
-      {/* Dashboard Overview */}
-      {activeMenu === 'Dashboard' && (
-  <section className="admin-section admin-home">
-    <div className="admin-welcome">
-      <div>
-        <p className="admin-eyebrow">TUTAS LEARNING MANAGEMENT SYSTEM</p>
-        <h2>Welcome back, Admin! 👋</h2>
-        <p>Manage your students, teachers, courses, and classes in one place.</p>
-      </div>
-      <div className="admin-welcome-icon">✦</div>
-    </div>
-
-    <div className="admin-stats">
-      <div className="admin-stat-card">
-        <span className="admin-stat-icon">🎓</span>
-        <p className="admin-stat-label">Total Students</p>
-        <h3>{students.length}</h3>
-      </div>
-
-      <div className="admin-stat-card">
-        <span className="admin-stat-icon">👨‍🏫</span>
-        <p className="admin-stat-label">Total Teachers</p>
-        <h3>{teachers.length}</h3>
-      </div>
-
-      <div className="admin-stat-card">
-        <span className="admin-stat-icon">📚</span>
-        <p className="admin-stat-label">Total Subjects</p>
-        <h3>{subjects.length}</h3>
-      </div>
-
-      
-
-      <div className="admin-stat-card">
-        <span className="admin-stat-icon">📅</span>
-        <p className="admin-stat-label">Scheduled Classes</p>
-        <h3>{scheduledClasses.length}</h3>
-      </div>
-    </div>
-
-    <div className="admin-quick-actions">
-      <h3>Quick Actions</h3>
-      <p>Choose what you'd like to manage today.</p>
-
-      <div className="admin-action-grid">
         <button onClick={() => setActiveMenu('Students')}>
-          <span>🎓</span>
-          <strong>Manage Students</strong>
-          <small>Add and manage student records</small>
+          Students
         </button>
 
         <button onClick={() => setActiveMenu('Teachers')}>
-          <span>👨‍🏫</span>
-          <strong>Manage Teachers</strong>
-          <small>Manage teachers and subjects</small>
+          Teachers
         </button>
 
-        <button onClick={() => setActiveMenu(' Courses')}>
-          <span>📚</span>
-          <strong>Manage Courses</strong>
-          <small>Organize subjects and batches</small>
+        <button onClick={() => setActiveMenu('Subjects')}>
+          Subjects
         </button>
 
         <button onClick={() => setActiveMenu('Sessions')}>
-          <span>📅</span>
-          <strong>Schedule Classes</strong>
-          <small>Plan upcoming online classes</small>
+          Sessions
         </button>
-      </div>
-    </div>
-  </section>
-)}
-      
 
-                                        {/* Manage Students */}
-        {/* Manage Students */}
-{activeMenu === 'Students' && (
-  <section className="admin-section">
+        <button onClick={handleLogout}>
+          Logout
+        </button>
+      </aside>
 
-    <div className="students-page-header">
-      <div>
-        <h2>Students</h2>
-        <p>Manage student profiles and tuition details</p>
-      </div>
+      {/* Main Content */}
+      <main className="admin-content">
 
-      <button
-        className="add-student-btn"
-        onClick={() => {
-          setStudentStep(1);
-          setShowStudentForm(true);
-        }}
-      >
-        + Add Student
-      </button>
-    </div>
+        {/* Dashboard */}
+        {activeMenu === 'Dashboard' && (
+          <section className="admin-section admin-home">
 
-    <div className="student-directory">
-      <div className="directory-heading">
-        <h3>Student Directory</h3>
-        <p>Search and manage your registered students</p>
-      </div>
+            <div className="admin-welcome">
+              <div>
+                <p className="admin-eyebrow">
+                  TUTAS LEARNING MANAGEMENT SYSTEM
+                </p>
 
-      <div className="student-search-box">
-        <input
-          type="text"
-          placeholder="Search by name or class..."
-          value={studentSearch}
-          onChange={(e) => setStudentSearch(e.target.value)}
-        />
-      </div>
-    </div>
+                <h2>Welcome back, Admin! 👋</h2>
 
-    {/* Keep your existing student form here */}
-    {showStudentForm && (
-  <div className="student-form-overlay">
-    <div className="student-form-card">
-      <h2>Add New Student</h2>
+                <p>
+                  Manage your students, teachers, courses, and classes
+                  in one place.
+                </p>
+              </div>
 
-      <form onSubmit={addStudent}>
-        <h3>Student Details</h3>
+              <div className="admin-welcome-icon">✦</div>
+            </div>
 
-        <input
-          type="text"
-          placeholder="Full Name"
-          value={studentName}
-          onChange={(e) => setStudentName(e.target.value)}
-          required
-        />
+            <div className="admin-stats">
 
-        <input
-          type="text"
-          placeholder="Class / Grade"
-          value={studentClass}
-          onChange={(e) => setStudentClass(e.target.value)}
-          required
-        />
+              <div className="admin-stat-card">
+                <span className="admin-stat-icon">🎓</span>
+                <p className="admin-stat-label">Total Students</p>
+                <h3>{students.length}</h3>
+              </div>
 
-        <input
-          type="number"
-          placeholder="Age"
-          min="1"
-          value={studentAge}
-          onChange={(e) => setStudentAge(e.target.value)}
-          required
-        />
+              <div className="admin-stat-card">
+                <span className="admin-stat-icon">👨‍🏫</span>
+                <p className="admin-stat-label">Total Teachers</p>
+                <h3>{teachers.length}</h3>
+              </div>
 
-        <input
-          type="tel"
-          placeholder="WhatsApp Number"
-          value={studentWhatsApp}
-          onChange={(e) => setStudentWhatsApp(e.target.value)}
-          required
-        />
+              <div className="admin-stat-card">
+                <span className="admin-stat-icon">📚</span>
+                <p className="admin-stat-label">Total Subjects</p>
+                <h3>{subjects.length}</h3>
+              </div>
 
-        <input
-          type="tel"
-          placeholder="Alternative Mobile Number"
-          value={studentAlternativeMobile}
-          onChange={(e) =>
-            setStudentAlternativeMobile(e.target.value)
-          }
-        />
+              <div className="admin-stat-card">
+                <span className="admin-stat-icon">📅</span>
+                <p className="admin-stat-label">Scheduled Classes</p>
+                <h3>{scheduledClasses.length}</h3>
+              </div>
 
-        <textarea
-          placeholder="Full Address"
-          value={studentAddress}
-          onChange={(e) => setStudentAddress(e.target.value)}
-          required
-        />
+            </div>
 
-        <input
-          type="email"
-          placeholder="Student Email ID"
-          value={studentEmail}
-          onChange={(e) => setStudentEmail(e.target.value)}
-          required
-        />
+            {/* Quick Actions */}
+            <div className="admin-quick-actions">
+              <h3>Quick Actions</h3>
+              <p>Choose what you'd like to manage today.</p>
 
-        <input
-          type="password"
-          placeholder="Create Student Password"
-          value={studentPassword}
-          onChange={(e) => setStudentPassword(e.target.value)}
-          minLength={8}
-          required
-        />
+              <div className="admin-action-grid">
 
-        <div className="student-form-actions">
-          <button
-            type="button"
-            onClick={() => setShowStudentForm(false)}
-          >
-            Cancel
-          </button>
+                <button onClick={() => setActiveMenu('Students')}>
+                  <span>🎓</span>
+                  <strong>Manage Students</strong>
+                  <small>Add and manage student records</small>
+                </button>
 
-          <button type="submit">
-            Add Student
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-)}
+                <button onClick={() => setActiveMenu('Teachers')}>
+                  <span>👨‍🏫</span>
+                  <strong>Manage Teachers</strong>
+                  <small>Manage teachers and subjects</small>
+                </button>
 
-       
-             
-      
-                                      {/* students list */}
-<section className="registered-students-section">
-  <h3 className="student-list-title">Registered Students</h3>
+                <button onClick={() => setActiveMenu('Subjects')}>
+                  <span>📚</span>
+                  <strong>Manage Subjects</strong>
+                  <small>Organize your subjects</small>
+                </button>
 
-  <div className="student-cards-grid">
-    {students
-      .filter((student) =>
-        `${student.name || ""} ${
-          student.studentClass || student.class || ""
-        }`
-          .toLowerCase()
-          .includes((studentSearch || "").toLowerCase())
-      )
-      .map((student) => {
-        const enrollments = student.enrollments || [];
+                <button onClick={() => setActiveMenu('Sessions')}>
+                  <span>📅</span>
+                  <strong>View Sessions</strong>
+                  <small>View student tuition sessions</small>
+                </button>
 
-        return (
-          <div className="student-summary-card" key={student.id}>
-            <h4>
+              </div>
+            </div>
+
+          </section>
+        )}
+
+        {/* Students */}
+        {activeMenu === 'Students' && (
+          <section className="admin-section">
+
+            <div className="students-page-header">
+              <div>
+                <h2>Students</h2>
+                <p>Manage student profiles and tuition details</p>
+              </div>
+
               <button
-                type="button"
-                className="student-name-link"
-                onClick={() =>
-                  navigate(`/student-profile/${student.id}`)
-                }
+                className="add-student-btn"
+                onClick={() => setShowStudentForm(true)}
               >
-                {student.name}
+                + Add Student
               </button>
-            </h4>
+            </div>
 
-            <p>
-              <strong>Class:</strong>{" "}
-              {student.studentClass || student.class || "—"}
-            </p>
+            <div className="student-directory">
+              <div className="directory-heading">
+                <h3>Student Directory</h3>
+                <p>Search and manage your registered students</p>
+              </div>
 
-            <p>
-              <strong>Tuition Subjects:</strong>{" "}
-              {enrollments
-                .map((item) =>
-                  typeof item.subject === "object"
-                    ? item.subject?.name
-                    : item.subject
-                )
-                .filter(Boolean)
-                .join(", ") || "None yet"}
-            </p>
+              <div className="student-search-box">
+                <input
+                  type="text"
+                  placeholder="Search by name or class..."
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                />
+              </div>
+            </div>
 
-            <p>
-              <strong>Total Tuition Enrollments:</strong>{" "}
-              {enrollments.length}
-            </p>
+            {/* Add Student Form */}
+            {showStudentForm && (
+              <div className="student-form-overlay">
+                <div className="student-form-card">
 
-            <p>
-              <strong>Total Sessions:</strong>{" "}
-              {enrollments.reduce(
-                (total, item) =>
-                  total + Number(item.sessionCount || 0),
-                0
-              )}
-            </p>
+                  <h2>Add New Student</h2>
 
-            <button
-              type="button"
-              onClick={() =>
-                navigate(`/student-profile/${student.id}`)
-              }
-            >
-              View Full Profile
-            </button>
-          </div>
-        );
-      })}
-  </div>
-</section>
+                  <form onSubmit={addStudent}>
+                    <h3>Student Details</h3>
 
-      
-    
-    
-</section>
-)}
+                    <input
+                      type="text"
+                      placeholder="Full Name"
+                      value={studentName}
+                      onChange={(e) => setStudentName(e.target.value)}
+                      required
+                    />
 
+                    <input
+                      type="text"
+                      placeholder="Class / Grade"
+                      value={studentClass}
+                      onChange={(e) => setStudentClass(e.target.value)}
+                      required
+                    />
 
-                 {/* Manage Teachers */}
-      {activeMenu === 'Teachers' && (
-        <section className="admin-section">
-          <h2>Manage Teachers</h2>
+                    <input
+                      type="number"
+                      placeholder="Age"
+                      min="1"
+                      value={studentAge}
+                      onChange={(e) => setStudentAge(e.target.value)}
+                      required
+                    />
 
-          <form onSubmit={addTeacher}>
-            <input
-              type="text"
-              placeholder="Teacher Name"
-              value={teacherName}
-              onChange={(e) => setTeacherName(e.target.value)}
-              required
-            />
+                    <input
+                      type="tel"
+                      placeholder="WhatsApp Number"
+                      value={studentWhatsApp}
+                      onChange={(e) => setStudentWhatsApp(e.target.value)}
+                      required
+                    />
 
-            <input
-              type="email"
-              placeholder="Teacher Email"
-              value={teacherEmail}
-              onChange={(e) => setTeacherEmail(e.target.value)}
-              required
-            />
-           <label>Password</label>
+                    <input
+                      type="tel"
+                      placeholder="Alternative Mobile Number"
+                      value={studentAlternativeMobile}
+                      onChange={(e) =>
+                        setStudentAlternativeMobile(e.target.value)
+                      }
+                    />
+
+                    <textarea
+                      placeholder="Full Address"
+                      value={studentAddress}
+                      onChange={(e) => setStudentAddress(e.target.value)}
+                      required
+                    />
+
+                    <input
+                      type="email"
+                      placeholder="Student Email ID"
+                      value={studentEmail}
+                      onChange={(e) => setStudentEmail(e.target.value)}
+                      required
+                    />
+
+                    <input
+                      type="password"
+                      placeholder="Create Student Password"
+                      value={studentPassword}
+                      onChange={(e) => setStudentPassword(e.target.value)}
+                      minLength={8}
+                      required
+                    />
+
+                    <div className="student-form-actions">
+
+                      <button
+                        type="button"
+                        onClick={() => setShowStudentForm(false)}
+                      >
+                        Cancel
+                      </button>
+
+                      <button type="submit">
+                        Add Student
+                      </button>
+
+                    </div>
+                  </form>
+
+                </div>
+              </div>
+            )}
+
+            {/* Registered Students */}
+            <section className="registered-students-section">
+
+              <h3 className="student-list-title">
+                Registered Students
+              </h3>
+
+              <div className="student-cards-grid">
+
+                {students
+                  .filter((student) =>
+                    `${student.name || ''} ${
+                      student.studentClass || student.class || ''
+                    }`
+                      .toLowerCase()
+                      .includes(studentSearch.toLowerCase())
+                  )
+                  .map((student) => {
+
+                    const enrollments = student.enrollments || [];
+
+                    return (
+                      <div
+                        className="student-summary-card"
+                        key={student.id}
+                      >
+
+                        <h4>
+                          <button
+                            type="button"
+                            className="student-name-link"
+                            onClick={() =>
+                              navigate(`/student-profile/${student.id}`)
+                            }
+                          >
+                            {student.name}
+                          </button>
+                        </h4>
+
+                        <p>
+                          <strong>Class:</strong>{' '}
+                          {student.studentClass || student.class || '—'}
+                        </p>
+
+                        <p>
+                          <strong>Tuition Subjects:</strong>{' '}
+                          {enrollments
+                            .map((item) =>
+                              typeof item.subject === 'object'
+                                ? item.subject?.name
+                                : item.subject
+                            )
+                            .filter(Boolean)
+                            .join(', ') || 'None yet'}
+                        </p>
+
+                        <p>
+                          <strong>Total Tuition Enrollments:</strong>{' '}
+                          {enrollments.length}
+                        </p>
+
+                        <p>
+                          <strong>Total Sessions:</strong>{' '}
+                          {enrollments.reduce(
+                            (total, item) =>
+                              total + Number(item.sessionCount || 0),
+                            0
+                          )}
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate(`/student-profile/${student.id}`)
+                          }
+                        >
+                          View Full Profile
+                        </button>
+
+                      </div>
+                    );
+                  })}
+
+                {students.length === 0 && (
+                  <p>No students added yet.</p>
+                )}
+
+              </div>
+            </section>
+
+          </section>
+        )}
+
+        {/* Teachers */}
+        {activeMenu === 'Teachers' && (
+          <section className="admin-section">
+
+            <h2>Manage Teachers</h2>
+
+            <form onSubmit={addTeacher}>
+
+              <input
+                type="text"
+                placeholder="Teacher Name"
+                value={teacherName}
+                onChange={(e) => setTeacherName(e.target.value)}
+                required
+              />
+
+              <input
+                type="email"
+                placeholder="Teacher Email"
+                value={teacherEmail}
+                onChange={(e) => setTeacherEmail(e.target.value)}
+                required
+              />
+
+              <label>Password</label>
+
               <input
                 type="password"
-                placeholder=" Teacher password"
+                placeholder="Teacher password"
                 value={teacherPassword}
                 onChange={(e) => setTeacherPassword(e.target.value)}
                 required
               />
-            <h3>Select Subjects</h3>
 
-            {subjects.length === 0 ? (
-              <p>Add subjects first in Manage Courses.</p>
+              <h3>Select Subjects</h3>
+
+              {subjects.length === 0 ? (
+                <p>Add subjects first in Manage Subjects.</p>
+              ) : (
+                subjects.map((subject) => (
+                  <label key={subject.id}>
+
+                    <input
+                      type="checkbox"
+                      checked={teacherSubjects.includes(subject.name)}
+                      onChange={(e) =>
+                        toggleSubject(
+                          subject.name,
+                          e.target.checked,
+                          setTeacherSubjects
+                        )
+                      }
+                    />
+
+                    {subject.name}
+
+                  </label>
+                ))
+              )}
+
+              <button type="submit">Add Teacher</button>
+
+            </form>
+
+            <h3>Teacher List</h3>
+
+            {teachers.length === 0 ? (
+              <p>No teachers added yet.</p>
             ) : (
-              subjects.map((subject) => (
-                <label key={subject.id}>
-                  <input
-                    type="checkbox"
-                    checked={teacherSubjects.includes(subject.name)}
-                    onChange={(e) =>
-                      toggleSubject(
-                        subject.name,
-                        e.target.checked,
-                        teacherSubjects,
-                        setTeacherSubjects
+              teachers.map((teacher) => (
+                <div className="admin-list-card" key={teacher.id}>
+
+                  <div>
+                    <p><strong>{teacher.name}</strong></p>
+                    <p>Email: {teacher.email}</p>
+
+                    <p>
+                      Subjects:{' '}
+                      {teacher.subjects?.length
+                        ? teacher.subjects.join(', ')
+                        : 'No subjects assigned'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTeachers((prev) =>
+                        prev.filter((t) => t.id !== teacher.id)
                       )
                     }
-                  />
-                  {subject.name}
-                </label>
+                  >
+                    Delete
+                  </button>
+
+                </div>
               ))
             )}
 
-            <button type="submit">Add Teacher</button>
-          </form>
+          </section>
+        )}
 
-          <h3>Teacher List</h3>
+        {/* Subjects */}
+        {activeMenu === 'Subjects' && (
+          <section className="admin-section">
 
-          {teachers.length === 0 ? (
-            <p>No teachers added yet.</p>
-          ) : (
-            teachers.map((teacher) => (
-              <div className="admin-list-card" key={teacher.id}>
-                <div>
-                  <p><strong>{teacher.name}</strong></p>
-                  <p>Email: {teacher.email}</p>
-                  <p>password:{teacher.password}</p>
-                  <p>
-                    Subjects:{' '}
-                    {teacher.subjects?.length
-                      ? teacher.subjects.join(', ')
-                      : 'No subjects assigned'}
-                  </p>
-                </div>
+            <h2>Manage Subjects</h2>
 
+            <form
+              className="subject-form"
+              onSubmit={addSubject}
+            >
+
+              <label htmlFor="subjectName">
+                Subject Name
+              </label>
+
+              <input
+                id="subjectName"
+                type="text"
+                placeholder="Enter subject name"
+                value={subjectName}
+                onChange={(e) => setSubjectName(e.target.value)}
+                required
+              />
+
+              <button type="submit">
+                {editSubject !== null ? 'Update Subject' : 'Add Subject'}
+              </button>
+
+              {editSubject !== null && (
                 <button
                   type="button"
-                  onClick={() =>
-                    setTeachers((prev) =>
-                      prev.filter((t) => t.id !== teacher.id)
-                    )
-                  }
+                  onClick={() => {
+                    setEditSubject(null);
+                    setSubjectName('');
+                  }}
                 >
-                  Delete
+                  Cancel Edit
                 </button>
-              </div>
-            ))
-          )}
-        </section>
-      )}
-    {/* MANAGE SUBJECTS */}
+              )}
 
-    {activeMenu === 'Subjects' && (
-  <section className="admin-section">
-    <h2>Manage Subjects</h2>
+            </form>
 
-    {/* Add Subject Form */}
-    <form
-      className="subject-form"
-      onSubmit={addSubject}
-    >
-      <label htmlFor="subjectName">Subject Name</label>
+            <div className="subject-list-card">
 
-      <input
-        id="subjectName"
-        type="text"
-        placeholder="Enter subject name"
-        value={subjectName}
-        onChange={(e) => setSubjectName(e.target.value)}
-        required
-      />
+              <h3>Subject List ({subjects.length})</h3>
 
-      <button type="submit">Add Subject</button>
-    </form>
+              {subjects.length === 0 ? (
+                <p className="subject-empty">
+                  No subjects added yet.
+                </p>
+              ) : (
+                <div className="subject-list">
 
-    {/* Subject List Card */}
-<div className="subject-list-card">
-  <h3>Subject List ({subjects.length})</h3>
+                  {subjects.map((subject) => (
+                    <div className="subject-item" key={subject.id}>
 
-  {subjects.length === 0 ? (
-    <p className="subject-empty">No subjects added yet.</p>
-  ) : (
-    <div className="subject-list">
-      {subjects.map((subject) => (
-        <div className="subject-item" key={subject.id}>
-          <span>{subject.name}</span>
+                      <span>{subject.name}</span>
 
-          <div className="subject-actions">
-            <button
-              type="button"
-              className="subject-edit-btn"
-              onClick={() => {
-                setSubjectName(subject.name);
-                setEditSubject(subject.id);
-              }}
-            >
-              Edit
-            </button>
+                      <div className="subject-actions">
 
-            <button
-              type="button"
-              className="subject-delete-btn"
-              onClick={() => {
-                setSubjects((prev) =>
-                  prev.filter((s) => s.id !== subject.id)
-                );
+                        <button
+                          type="button"
+                          className="subject-edit-btn"
+                          onClick={() => {
+                            setSubjectName(subject.name);
+                            setEditSubject(subject.id);
+                          }}
+                        >
+                          Edit
+                        </button>
 
-                if (editSubject === subject.id) {
-                  setEditSubject(null);
-                  setSubjectName('');
-                }
-              }}
-            >
-              Delete
-            </button>
-          </div>
-        </div>
-      ))}
-    </div>
-  )}
-</div>
-  </section>
-)}
+                        <button
+                          type="button"
+                          className="subject-delete-btn"
+                          onClick={() => {
+                            setSubjects((prev) =>
+                              prev.filter((s) => s.id !== subject.id)
+                            );
 
-      {/* Schedule Classes */}
-      {activeMenu === 'Sessions' && (
-  <section className="admin-section sessions-page">
-    <div className="sessions-page-header">
-      <h2>All Sessions</h2>
-      <p>Student-wise subject and tuition details</p>
-    </div>
-    {students.length === 0 ? (
-      <p>No students registered yet.</p>
-    ) : (
-      <div className="all-student-sessions">
-        {students.map((student) => {
-          const enrollments = student.enrollments || [];
-          return enrollments.length === 0 ? null : (
-            enrollments.map((enrollment) => {
-              const total = Number(enrollment.sessionCount) || 0;
-              const attended =
-                Number(enrollment.attendedSessions) || 0;
-              const teacher = teachers.find(
-                (item) =>
-                  String(item.id) === String(enrollment.teacher)
-              );
-              const subjectName =
-                typeof enrollment.subject === 'object'
-                  ? enrollment.subject?.name
-                  : enrollment.subject;
-              return (
-                <div
-                  className="single-session-card"
-                  key={`${student.id}-${enrollment.id}`}
-                >
-                  <div className="single-session-header">
-                    <span className="session-student-icon">
-                      {student.name?.charAt(0).toUpperCase()}
-                    </span>
-                    <div>
-                      <h3>{student.name}</h3>
-                      <p>{subjectName || 'Subject'}</p>
-                    </div>
-                  </div>
-                  <div className="single-session-details">
-                    <p>
-                      <strong>Teacher:</strong>{' '}
-                      {teacher?.name ||
-                        enrollment.teacherName ||
-                        '—'}
-                    </p>
-                    <div className="session-counts">
-                      <div>
-                        <span>Total</span>
-                        <strong>{total}</strong>
-                      </div>
-                      <div>
-                        <span>Attended</span>
-                        <strong>{attended}</strong>
-                      </div>
-                      <div>
-                        <span>Remaining</span>
-                        <strong>{Math.max(0, total - attended)}</strong>
+                            if (editSubject === subject.id) {
+                              setEditSubject(null);
+                              setSubjectName('');
+                            }
+                          }}
+                        >
+                          Delete
+                        </button>
+
                       </div>
                     </div>
-                    <p>
-                      <strong>Tuition Days:</strong>{' '}
-                      {enrollment.sessions?.selectedDays?.join(', ') || '—'}
-                    </p>
-                    <p>
-                      <strong>Start Date:</strong>{' '}
-                      {enrollment.sessions?.startDate || '—'}
-                    </p>
-                    <p>
-                      <strong>End Date:</strong>{' '}
-                      {enrollment.sessions?.endDate || '—'}
-                    </p>
-                    <p>
-                      <strong>Time:</strong>{' '}
-                      {enrollment.sessions?.startTime || '—'} –{' '}
-                      {enrollment.sessions?.endTime || '—'}
-                    </p>
-                  </div>
+                  ))}
+
                 </div>
-              );
-            })
-          );
-        })}
-      </div>
-    )}
-  </section>
-)}
-        
+              )}
 
+            </div>
+          </section>
+        )}
 
-    </main>
-  </div>
+        {/* All Sessions */}
+        {activeMenu === 'Sessions' && (
+          <section className="admin-section sessions-page">
+
+            <div className="sessions-page-header">
+              <h2>All Sessions</h2>
+              <p>Student-wise subject and tuition details</p>
+            </div>
+
+            {students.length === 0 ? (
+              <p>No students registered yet.</p>
+            ) : (
+              <div className="all-student-sessions">
+
+                {students.map((student) => {
+                  const enrollments = student.enrollments || [];
+
+                  return enrollments.length === 0 ? null : (
+                    enrollments.map((enrollment) => {
+
+                      const total = Number(enrollment.sessionCount) || 0;
+
+                      const attended =
+                        Number(enrollment.attendedSessions) || 0;
+
+                      const teacher = teachers.find(
+                        (item) =>
+                          String(item.id) === String(enrollment.teacher)
+                      );
+
+                      const enrollmentSubject =
+                        typeof enrollment.subject === 'object'
+                          ? enrollment.subject?.name
+                          : enrollment.subject;
+
+                      return (
+                        <div
+                          className="single-session-card"
+                          key={`${student.id}-${enrollment.id}`}
+                        >
+
+                          <div className="single-session-header">
+
+                            <span className="session-student-icon">
+                              {student.name?.charAt(0).toUpperCase()}
+                            </span>
+
+                            <div>
+                              <h3>{student.name}</h3>
+                              <p>{enrollmentSubject || 'Subject'}</p>
+                            </div>
+
+                          </div>
+
+                          <div className="single-session-details">
+
+                            <p>
+                              <strong>Teacher:</strong>{' '}
+                              {teacher?.name ||
+                                enrollment.teacherName ||
+                                '—'}
+                            </p>
+
+                            <div className="session-counts">
+
+                              <div>
+                                <span>Total</span>
+                                <strong>{total}</strong>
+                              </div>
+
+                              <div>
+                                <span>Attended</span>
+                                <strong>{attended}</strong>
+                              </div>
+
+                              <div>
+                                <span>Remaining</span>
+                                <strong>
+                                  {Math.max(0, total - attended)}
+                                </strong>
+                              </div>
+
+                            </div>
+
+                            <p>
+                              <strong>Tuition Days:</strong>{' '}
+                              {enrollment.sessions?.selectedDays?.join(', ') || '—'}
+                            </p>
+
+                            <p>
+                              <strong>Start Date:</strong>{' '}
+                              {enrollment.sessions?.startDate || '—'}
+                            </p>
+
+                            <p>
+                              <strong>End Date:</strong>{' '}
+                              {enrollment.sessions?.endDate || '—'}
+                            </p>
+
+                            <p>
+                              <strong>Time:</strong>{' '}
+                              {enrollment.sessions?.startTime || '—'} –{' '}
+                              {enrollment.sessions?.endTime || '—'}
+                            </p>
+
+                          </div>
+
+                        </div>
+                      );
+                    })
+                  );
+                })}
+
+              </div>
+            )}
+
+          </section>
+        )}
+
+      </main>
+    </div>
   );
-
 }
 
-
-export default AdminDashboard ;
+export default AdminDashboard;
