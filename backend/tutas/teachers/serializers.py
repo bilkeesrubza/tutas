@@ -15,7 +15,9 @@ class TeacherSerializer(serializers.ModelSerializer):
         source='user.email'
     )
 
-    password = serializers.CharField(write_only=True)
+    password = serializers.CharField(write_only=True, required=False, allow_blank=True)
+
+    user_id = serializers.IntegerField(source='user.id', read_only=True)
 
     subjects = serializers.SlugRelatedField(
         many=True,
@@ -28,6 +30,7 @@ class TeacherSerializer(serializers.ModelSerializer):
         model = Teacher
         fields = [
             'id',
+            'user_id',
             'name',
             'email',
             'password',
@@ -40,7 +43,9 @@ class TeacherSerializer(serializers.ModelSerializer):
 
         name = user_data['first_name']
         email = user_data['email']
-        password = validated_data.pop('password')
+        password = validated_data.pop('password', None)
+        if not password:
+            raise serializers.ValidationError({'password': 'Password is required when creating a teacher.'})
 
         subjects = validated_data.pop('subjects', [])
 
