@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
+import { useFeedback } from '../components/FeedbackProvider';
+import './AdminDashboard.css';
 
 function AdminDashboard({
   scheduledClasses = [],
@@ -10,13 +12,71 @@ function AdminDashboard({
   students = [],
   setStudents,
   subjects = [],
-  setSubjects
+  setSubjects,
+  currentUser,
+  handleLogout: propLogout
 }) {
-  const [activeMenu, setActiveMenu] = useState('Dashboard');
   const navigate = useNavigate();
- 
+  const { notify, confirm } = useFeedback();
 
-  // Student states
+  // Active Sidebar Menu: Default to 'Sessions' to match reference image
+  const [activeMenu, setActiveMenu] = useState('Sessions');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [activeSessionTab, setActiveSessionTab] = useState('Active');
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Reschedule Modal State
+  const [rescheduleModalOpen, setRescheduleModalOpen] = useState(false);
+  const [selectedSessionForReschedule, setSelectedSessionForReschedule] = useState(null);
+  const [newDate, setNewDate] = useState('');
+  const [newStartTime, setNewStartTime] = useState('');
+  const [newEndTime, setNewEndTime] = useState('');
+  const [newMeetLink, setNewMeetLink] = useState('');
+  const [isSubmittingReschedule, setIsSubmittingReschedule] = useState(false);
+
+  // Request / Add Session Modal State
+  const [requestModalOpen, setRequestModalOpen] = useState(false);
+  const [reqStudentId, setReqStudentId] = useState('');
+  const [reqTeacherId, setReqTeacherId] = useState('');
+  const [reqSubjectName, setReqSubjectName] = useState('');
+  const [reqSessionCount, setReqSessionCount] = useState('4');
+  const [reqDays, setReqDays] = useState(['Monday', 'Wednesday', 'Friday']);
+  const [reqStartDate, setReqStartDate] = useState('');
+  const [reqStartTime, setReqStartTime] = useState('11:30');
+  const [reqEndTime, setReqEndTime] = useState('12:30');
+  const [reqMeetLink, setReqMeetLink] = useState('');
+  const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
+
+  // Wallet Top-Up Modal State (Requirement 3 & 4)
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [walletSelectedStudent, setWalletSelectedStudent] = useState(null);
+  const [walletSelectedEnrollmentId, setWalletSelectedEnrollmentId] = useState('');
+  const [walletAddCredits, setWalletAddCredits] = useState(4);
+  const [walletPaymentNote, setWalletPaymentNote] = useState('');
+  const [isSubmittingWallet, setIsSubmittingWallet] = useState(false);
+  const [walletLedger, setWalletLedger] = useState([]);
+
+  // Class Reports State (Requirement 7: Admin viewing all session reports)
+  const [classReports, setClassReports] = useState([]);
+  const [selectedReportForView, setSelectedReportForView] = useState(null);
+  const [showViewReportModal, setShowViewReportModal] = useState(false);
+
+  useEffect(() => {
+    const fetchAdminReports = async () => {
+      try {
+        const res = await api.get('reports/');
+        if (res.data) {
+          setClassReports(res.data);
+        }
+      } catch (err) {
+        console.log('Error fetching admin reports:', err);
+      }
+    };
+    fetchAdminReports();
+  }, []);
+
+  // Student CRUD states (preserved from existing code)
   const [showStudentForm, setShowStudentForm] = useState(false);
   const [studentName, setStudentName] = useState('');
   const [studentClass, setStudentClass] = useState('');
@@ -27,32 +87,589 @@ function AdminDashboard({
   const [studentAddress, setStudentAddress] = useState('');
   const [studentEmail, setStudentEmail] = useState('');
   const [studentPassword, setStudentPassword] = useState('');
-  const [studentSearch, setStudentSearch] = useState('');
+  const [usersSubTab, setUsersSubTab] = useState('students'); // 'students' or 'teachers'
 
-  // Subject states
-  const [subjectName, setSubjectName] = useState('');
-  const [editSubject, setEditSubject] = useState(null);
-
-  // Teacher states
+  // Teacher CRUD states
+  const [showTeacherForm, setShowTeacherForm] = useState(false);
   const [teacherName, setTeacherName] = useState('');
   const [teacherEmail, setTeacherEmail] = useState('');
   const [teacherPassword, setTeacherPassword] = useState('');
   const [teacherSubjects, setTeacherSubjects] = useState([]);
   const [editTeacher, setEditTeacher] = useState(null);
-  // Logout
+  const [teacherSaving, setTeacherSaving] = useState(false);
+  const [teacherError, setTeacherError] = useState('');
+  const [deletingTeacherId, setDeletingTeacherId] = useState(null);
+
+  // Chat states
+  const [chatContacts, setChatContacts] = useState([]);
+  const [selectedChatUser, setSelectedChatUser] = useState(null);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatSearch, setChatSearch] = useState('');
+  const [chatRoleFilter, setChatRoleFilter] = useState('all');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState('');
+  const chatMessagesEndRef = useRef(null);
+
+  // Subject CRUD states (preserved from existing code)
+  const [subjectName, setSubjectName] = useState('');
+  const [editSubject, setEditSubject] = useState(null);
+
+  const fetchChatContacts = useCallback(async () => {
+    try {
+      const res = await api.get('accounts/chat-contacts/');
+      if (Array.isArray(res.data)) {
+        setChatContacts(res.data);
+      }
+    } catch (err) {
+      console.log('Error fetching chat contacts:', err);
+    }
+  }, []);
+
+  const fetchChatMessages = useCallback(async (userId, silent = false) => {
+    if (!userId) return;
+    if (!silent) setChatLoading(true);
+    setChatError('');
+    try {
+      const res = await api.get(`accounts/messages/?user_id=${userId}`);
+      if (Array.isArray(res.data)) {
+        setChatMessages(res.data);
+        setChatContacts((prev) =>
+          prev.map((c) => (c.id === userId ? { ...c, unread_count: 0 } : c))
+        );
+      }
+    } catch (err) {
+      if (!silent) {
+        setChatError('Unable to load chat messages.');
+      }
+    } finally {
+      if (!silent) setChatLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchChatContacts();
+  }, [fetchChatContacts]);
+
+  useEffect(() => {
+    if (activeMenu !== 'Chat') return;
+    fetchChatContacts();
+    if (selectedChatUser) {
+      fetchChatMessages(selectedChatUser.id, false);
+    }
+    const interval = setInterval(() => {
+      fetchChatContacts();
+      if (selectedChatUser) {
+        fetchChatMessages(selectedChatUser.id, true);
+      }
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [activeMenu, selectedChatUser, fetchChatContacts, fetchChatMessages]);
+
+  useEffect(() => {
+    if (activeMenu === 'Chat' && chatMessagesEndRef.current) {
+      chatMessagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [chatMessages, activeMenu]);
+
+  const handleSendChatMessage = async (e) => {
+    e.preventDefault();
+    if (!selectedChatUser || !chatInput.trim() || chatSending) return;
+    setChatSending(true);
+    setChatError('');
+    try {
+      const res = await api.post('accounts/messages/', {
+        recipient: selectedChatUser.id,
+        message: chatInput.trim(),
+      });
+      setChatMessages((prev) => [...prev, res.data]);
+      setChatContacts((prev) =>
+        prev.map((c) =>
+          c.id === selectedChatUser.id
+            ? {
+                ...c,
+                last_message: res.data.message,
+                last_message_time: res.data.created_at,
+              }
+            : c
+        )
+      );
+      setChatInput('');
+    } catch (err) {
+      const msg =
+        err.response?.data?.detail || 'Unable to send message. Please try again.';
+      setChatError(msg);
+    } finally {
+      setChatSending(false);
+    }
+  };
+
+  const totalUnreadChat = chatContacts.reduce(
+    (sum, c) => sum + (c.unread_count || 0),
+    0
+  );
+
+  // Logout handler
   const handleLogout = () => {
+    if (propLogout) {
+      propLogout();
+    }
     navigate('/login');
   };
 
-  // Add Student
-const addStudent = async (e) => {
-  e.preventDefault();
+  // -------------------------------------------------------------------------
+  // DATA NORMALIZATION: Build sessions matching the reference image layout
+  // -------------------------------------------------------------------------
+  const normalizedSessions = scheduledClasses.map((item) => {
+    const enrollmentId =
+      typeof item.enrollment === 'object' && item.enrollment !== null
+        ? item.enrollment.id
+        : item.enrollment;
 
-  try {
-    if (editStudent !== null) {
-      const response = await api.patch(
-        `students/${editStudent}/`,
-        {
+    let student = null;
+    let enrollment = null;
+    for (const s of students) {
+      const en = (s.enrollments || []).find(
+        (e) => String(e.id || e.enrollmentId) === String(enrollmentId)
+      );
+      if (en) {
+        student = s;
+        enrollment = en;
+        break;
+      }
+    }
+
+    if (!student && item.studentId) {
+      student = students.find((s) => String(s.id) === String(item.studentId));
+    }
+
+    const teacherId = item.teacher || enrollment?.teacher;
+    const teacher = teachers.find((t) => String(t.id) === String(teacherId));
+
+    const subjectId = enrollment?.subject?.id || enrollment?.subject || item.subject;
+    const subjectObj = subjects.find(
+      (s) => String(s.id) === String(subjectId) || s.name === item.subject
+    );
+    const subjectName =
+      subjectObj?.name ||
+      (typeof enrollment?.subject === 'object' ? enrollment.subject.name : '') ||
+      item.subject ||
+      'Subject';
+
+    const totalSessions = Number(
+      enrollment?.sessionCount || enrollment?.total_sessions || item.sessionCount || 10
+    );
+    const attended = Number(enrollment?.attendedSessions || 0);
+    const remaining = Math.max(0, totalSessions - attended);
+    const isLowBalance = remaining <= 1;
+
+    return {
+      classId: item.id,
+      hexId: `ID _${(item.id || 0).toString(16).padStart(4, '0')}`,
+      rawItem: item,
+      student,
+      studentName: student?.name || item.studentName || 'Student',
+      studentCode: `TUT/STU/${String(student?.id || item.id || '01').padStart(5, '0')}`,
+      studentClass: student?.student_class || student?.class || '10',
+      teacher,
+      teacherName: teacher?.name || item.teacherName || 'Teacher',
+      teacherCode: `TUT/TEA/${String(teacher?.id || '01').padStart(5, '0')}`,
+      subjectName,
+      scheduledDate: item.scheduled_date || item.date || '',
+      startTime: item.start_time || item.time || '',
+      endTime: item.end_time || item.endTime || '',
+      meetLink: item.meet_link || item.googleMeetLink || '',
+      status: item.status || 'scheduled',
+      enrollmentId,
+      enrollment,
+      totalSessions,
+      attendedSessions: attended,
+      remainingSessions: remaining,
+      isLowBalance,
+    };
+  });
+
+  // Also include any enrollments without scheduled class entries so they appear
+  students.forEach((student) => {
+    (student.enrollments || []).forEach((enrollment) => {
+      const hasClass = scheduledClasses.some((c) => {
+        const cEnId = typeof c.enrollment === 'object' ? c.enrollment?.id : c.enrollment;
+        return String(cEnId) === String(enrollment.id || enrollment.enrollmentId);
+      });
+      if (!hasClass) {
+        const teacher = teachers.find((t) => String(t.id) === String(enrollment.teacher));
+        const subjectObj = subjects.find(
+          (s) => String(s.id) === String(enrollment.subject?.id || enrollment.subject)
+        );
+        const totalSessions = Number(enrollment.sessionCount || enrollment.total_sessions || 8);
+        const attended = Number(enrollment.attendedSessions || 0);
+        const remaining = Math.max(0, totalSessions - attended);
+        normalizedSessions.push({
+          classId: `en-${enrollment.id}`,
+          hexId: `ID _${(enrollment.id || 1).toString(16).padStart(4, '0')}`,
+          rawItem: null,
+          student,
+          studentName: student.name,
+          studentCode: `TUT/STU/${String(student.id).padStart(5, '0')}`,
+          studentClass: student.student_class || student.class || '10',
+          teacher,
+          teacherName: teacher?.name || 'Assigned Tutor',
+          teacherCode: `TUT/TEA/${String(teacher?.id || '01').padStart(5, '0')}`,
+          subjectName: subjectObj?.name || 'Subject',
+          scheduledDate: enrollment.date || '2026-11-24',
+          startTime: enrollment.time || '11:30:00',
+          endTime: enrollment.endTime || '12:30:00',
+          meetLink: enrollment.googleMeetLink || '',
+          status: 'scheduled',
+          enrollmentId: enrollment.id,
+          enrollment,
+          totalSessions,
+          attendedSessions: attended,
+          remainingSessions: remaining,
+          isLowBalance: remaining <= 1,
+        });
+      }
+    });
+  });
+
+  // Helpers for date and time formatting
+  const formatScheduleDate = (dateStr) => {
+    if (!dateStr) return 'Date TBD';
+    try {
+      const d = new Date(`${dateStr}T00:00:00`);
+      return d.toLocaleDateString('en-US', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const formatTimeRange = (startTime, endTime) => {
+    if (!startTime) return 'Time not set';
+    try {
+      const formatSingle = (t) => {
+        const [h, m] = t.split(':').map(Number);
+        const period = h >= 12 ? 'PM' : 'AM';
+        const hour12 = h % 12 || 12;
+        const minStr = String(m || 0).padStart(2, '0');
+        return `${hour12}:${minStr} ${period}`;
+      };
+      const s = formatSingle(startTime);
+      if (!endTime) return s;
+      const e = formatSingle(endTime);
+      return `${s} – ${e}`;
+    } catch {
+      return `${startTime} – ${endTime || ''}`;
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // FILTERING LOGIC: Tabs (Active, Action, Low Balance, Upcoming, etc.)
+  // -------------------------------------------------------------------------
+  const filteredSessions = normalizedSessions.filter((session) => {
+    // Search query filter
+    const q = searchQuery.toLowerCase().trim();
+    if (q) {
+      const matchName = session.studentName.toLowerCase().includes(q);
+      const matchTeacher = session.teacherName.toLowerCase().includes(q);
+      const matchSubject = session.subjectName.toLowerCase().includes(q);
+      const matchId = session.hexId.toLowerCase().includes(q);
+      if (!matchName && !matchTeacher && !matchSubject && !matchId) {
+        return false;
+      }
+    }
+
+    // Tab filter
+    if (activeSessionTab === 'Active') {
+      return session.status === 'scheduled' || session.status === 'started';
+    }
+    if (activeSessionTab === 'Action') {
+      return session.isLowBalance || !session.meetLink;
+    }
+    if (activeSessionTab === 'Low Balance') {
+      return session.isLowBalance;
+    }
+    if (activeSessionTab === 'Upcoming') {
+      return session.status === 'scheduled';
+    }
+    if (activeSessionTab === 'Pending') {
+      return !session.meetLink || session.status === 'pending';
+    }
+    if (activeSessionTab === 'Completed') {
+      return session.status === 'completed';
+    }
+    if (activeSessionTab === 'Meets') {
+      return Boolean(session.meetLink);
+    }
+    return true;
+  });
+
+  // Tab counts
+  const tabCounts = {
+    Active: normalizedSessions.filter((s) => s.status === 'scheduled' || s.status === 'started').length,
+    Action: normalizedSessions.filter((s) => s.isLowBalance || !s.meetLink).length,
+    'Low Balance': normalizedSessions.filter((s) => s.isLowBalance).length,
+    Upcoming: normalizedSessions.filter((s) => s.status === 'scheduled').length,
+    Pending: normalizedSessions.filter((s) => !s.meetLink).length,
+    Completed: normalizedSessions.filter((s) => s.status === 'completed').length,
+    Meets: normalizedSessions.filter((s) => Boolean(s.meetLink)).length,
+  };
+
+  // -------------------------------------------------------------------------
+  // RESCHEDULE FUNCTIONALITY
+  // -------------------------------------------------------------------------
+  const openRescheduleModal = (session) => {
+    setSelectedSessionForReschedule(session);
+    setNewDate(session.scheduledDate || '');
+    setNewStartTime(session.startTime ? session.startTime.slice(0, 5) : '11:30');
+    setNewEndTime(session.endTime ? session.endTime.slice(0, 5) : '12:30');
+    setNewMeetLink(session.meetLink || '');
+    setRescheduleModalOpen(true);
+  };
+
+  const handleSaveReschedule = async (e) => {
+    e.preventDefault();
+    if (!selectedSessionForReschedule) return;
+    setIsSubmittingReschedule(true);
+
+    try {
+      const classId = selectedSessionForReschedule.classId;
+
+      // If it's a real scheduled class in Django
+      if (typeof classId === 'number' || !String(classId).startsWith('en-')) {
+        await api.patch(`classes/${classId}/`, {
+          scheduled_date: newDate,
+          start_time: newStartTime,
+          end_time: newEndTime,
+          meet_link: newMeetLink,
+        });
+
+        // Update local state
+        setScheduledClasses((prev) =>
+          prev.map((c) =>
+            c.id === classId
+              ? {
+                ...c,
+                scheduled_date: newDate,
+                start_time: newStartTime,
+                end_time: newEndTime,
+                meet_link: newMeetLink,
+              }
+              : c
+          )
+        );
+      } else {
+        // Fallback for enrollment-derived session
+        notify.info('Session rescheduled locally!');
+      }
+
+      setRescheduleModalOpen(false);
+      notify.success('Class rescheduled successfully!');
+    } catch (err) {
+      console.error('Error rescheduling class:', err);
+      notify.error('Failed to reschedule class. Please try again.');
+    } finally {
+      setIsSubmittingReschedule(false);
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // REQUEST / SCHEDULE SESSION FUNCTIONALITY
+  // -------------------------------------------------------------------------
+  const handleCreateRequestSession = async (e) => {
+    e.preventDefault();
+    if (!reqStudentId || !reqTeacherId || !reqSubjectName) {
+      notify.error('Please fill in student, teacher, and subject.');
+      return;
+    }
+    setIsSubmittingRequest(true);
+
+    try {
+      const subjectObj = subjects.find((s) => s.name === reqSubjectName);
+
+      // 1. Create Enrollment in Django
+      const enrollmentRes = await api.post('enrollments/', {
+        student: Number(reqStudentId),
+        subject: subjectObj?.id || 1,
+        teacher: Number(reqTeacherId),
+        total_sessions: Number(reqSessionCount),
+        is_active: true,
+      });
+
+      const newEnrollmentId = enrollmentRes.data.id;
+
+      // 2. Create the first scheduled class
+      const classRes = await api.post('classes/', {
+        enrollment: newEnrollmentId,
+        scheduled_date: reqStartDate,
+        start_time: reqStartTime,
+        end_time: reqEndTime,
+        meet_link: reqMeetLink,
+        status: 'scheduled',
+      });
+
+      // 3. Update React state
+      setScheduledClasses((prev) => [...prev, classRes.data]);
+
+      // Update student enrollment in state
+      setStudents((prev) =>
+        prev.map((st) =>
+          String(st.id) === String(reqStudentId)
+            ? {
+              ...st,
+              enrollments: [
+                ...(st.enrollments || []),
+                {
+                  ...enrollmentRes.data,
+                  enrollmentId: newEnrollmentId,
+                  sessionCount: Number(reqSessionCount),
+                  attendedSessions: 0,
+                },
+              ],
+            }
+            : st
+        )
+      );
+
+      setRequestModalOpen(false);
+      notify.success('New session scheduled successfully!');
+    } catch (err) {
+      console.error('Error requesting session:', err);
+      notify.error('Failed to schedule session.');
+    } finally {
+      setIsSubmittingRequest(false);
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // WALLET MANAGEMENT (Requirement 3 & 4)
+  // -------------------------------------------------------------------------
+  // Standard rate per session: ₹500
+  const RATE_PER_SESSION = 500;
+
+  // Calculate overall metrics
+  const totalEnrolledSessions = students.reduce(
+    (sum, st) =>
+      sum +
+      (st.enrollments || []).reduce(
+        (sub, en) => sub + Number(en.sessionCount || en.total_sessions || 0),
+        0
+      ),
+    0
+  );
+
+  const totalAttendedSessions = students.reduce(
+    (sum, st) =>
+      sum +
+      (st.enrollments || []).reduce(
+        (sub, en) => sub + Number(en.attendedSessions || 0),
+        0
+      ),
+    0
+  );
+
+  const totalRemainingCredits = Math.max(0, totalEnrolledSessions - totalAttendedSessions);
+  const totalWalletMonetaryValue = totalRemainingCredits * RATE_PER_SESSION;
+  const lowBalanceStudentsCount = students.filter((st) =>
+    (st.enrollments || []).some(
+      (en) =>
+        Number(en.sessionCount || en.total_sessions || 0) -
+        Number(en.attendedSessions || 0) <=
+        1
+    )
+  ).length;
+
+  const openWalletTopUpModal = (student, enrollmentId = null) => {
+    setWalletSelectedStudent(student);
+    const validEnId =
+      enrollmentId ||
+      (student.enrollments && student.enrollments[0]
+        ? student.enrollments[0].id || student.enrollments[0].enrollmentId
+        : '');
+    setWalletSelectedEnrollmentId(String(validEnId));
+    setWalletAddCredits(4);
+    setWalletPaymentNote('');
+    setWalletModalOpen(true);
+  };
+
+  const handleConfirmWalletCredit = async (e) => {
+    e.preventDefault();
+    if (!walletSelectedStudent || !walletSelectedEnrollmentId) {
+      notify.error('Please select student enrollment.');
+      return;
+    }
+    setIsSubmittingWallet(true);
+
+    try {
+      const enrollment = (walletSelectedStudent.enrollments || []).find(
+        (en) => String(en.id || en.enrollmentId) === String(walletSelectedEnrollmentId)
+      );
+
+      const currentTotal = Number(enrollment?.sessionCount || enrollment?.total_sessions || 0);
+      const newTotal = currentTotal + Number(walletAddCredits);
+
+      // PATCH enrollment in Django backend
+      await api.patch(`enrollments/${walletSelectedEnrollmentId}/`, {
+        total_sessions: newTotal,
+      });
+
+      // Update student in state
+      setStudents((prev) =>
+        prev.map((st) =>
+          st.id === walletSelectedStudent.id
+            ? {
+              ...st,
+              enrollments: (st.enrollments || []).map((en) =>
+                String(en.id || en.enrollmentId) === String(walletSelectedEnrollmentId)
+                  ? { ...en, total_sessions: newTotal, sessionCount: newTotal }
+                  : en
+              ),
+            }
+            : st
+        )
+      );
+
+      // Log transaction
+      const newTx = {
+        id: Date.now(),
+        date: new Date().toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        studentName: walletSelectedStudent.name,
+        creditsAdded: walletAddCredits,
+        amount: walletAddCredits * RATE_PER_SESSION,
+        note: walletPaymentNote || 'Standard Wallet Recharge',
+        status: 'Completed',
+      };
+      setWalletLedger((prev) => [newTx, ...prev]);
+
+      setWalletModalOpen(false);
+      notify.success(`Successfully added ${walletAddCredits} session credits (₹${(walletAddCredits * RATE_PER_SESSION).toLocaleString('en-IN')})!`);
+    } catch (err) {
+      console.error('Wallet top-up error:', err);
+      notify.error('Failed to update wallet balance.');
+    } finally {
+      setIsSubmittingWallet(false);
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // STUDENT & TEACHER CRUD (Preserved from existing application)
+  // -------------------------------------------------------------------------
+  const addStudent = async (e) => {
+    e.preventDefault();
+    try {
+      if (editStudent !== null) {
+        const response = await api.patch(`students/${editStudent}/`, {
           name: studentName,
           email: studentEmail,
           student_class: studentClass,
@@ -60,1004 +677,2656 @@ const addStudent = async (e) => {
           whatsapp_number: studentWhatsApp,
           alternative_mobile: studentAlternativeMobile,
           address: studentAddress,
-        }
-      );
+        });
 
-      setStudents((prev) =>
-        prev.map((student) =>
-          student.id === editStudent
-            ? {
+        setStudents((prev) =>
+          prev.map((student) =>
+            student.id === editStudent
+              ? {
                 ...student,
                 ...response.data,
                 studentClass: response.data.student_class,
-                whatsapp: response.data.whatsapp_number,
-                alternativeMobile: response.data.alternative_mobile,
               }
-            : student
-        )
-      );
+              : student
+          )
+        );
+        setEditStudent(null);
+        notify.success('Student updated successfully!');
+      } else {
+        const response = await api.post('students/', {
+          name: studentName,
+          email: studentEmail,
+          password: studentPassword,
+          student_class: studentClass,
+          age: Number(studentAge),
+          whatsapp_number: studentWhatsApp,
+          alternative_mobile: studentAlternativeMobile,
+          address: studentAddress,
+        });
 
-      setEditStudent(null);
+        setStudents((prev) => [
+          ...prev,
+          {
+            ...response.data,
+            studentClass: response.data.student_class,
+            enrollments: [],
+          },
+        ]);
+        notify.success('Student added successfully!');
+      }
 
-      alert('Student updated successfully!');
-
-    } else {
-      const response = await api.post('students/', {
-        name: studentName,
-        email: studentEmail,
-        password: studentPassword,
-        student_class: studentClass,
-        age: Number(studentAge),
-        whatsapp_number: studentWhatsApp,
-        alternative_mobile: studentAlternativeMobile,
-        address: studentAddress,
-      });
-
-      setStudents((prev) => [...prev, {
-        ...response.data,
-        studentClass: response.data.student_class,
-        whatsapp: response.data.whatsapp_number,
-        alternativeMobile: response.data.alternative_mobile,
-        enrollments: [],
-      }]);
-
-      alert('Student added successfully!');
-    }
-
-    setStudentName('');
-    setStudentClass('');
-    setStudentAge('');
-    setStudentWhatsApp('');
-    setStudentAlternativeMobile('');
-    setStudentAddress('');
-    setStudentEmail('');
-    setStudentPassword('');
-
-    setShowStudentForm(false);
-
-  } catch (error) {
-    console.log('Student error:', error.response?.data);
-    alert('Unable to save student. Please check the details.');
-  }
-};
-
-// Edit Student
-const handleEditStudent = (student) => {
-  setEditStudent(student.id);
-  setStudentName(student.name || '');
-  setStudentClass(student.student_class || '');
-  setStudentAge(student.age || '');
-  setStudentWhatsApp(student.whatsapp_number || '');
-  setStudentAlternativeMobile(student.alternative_mobile || '');
-  setStudentAddress(student.address || '');
-  setStudentEmail(student.email || '');
-  setStudentPassword('');
-  setShowStudentForm(true);
-};
-
-// Delete Student
-const handleDeleteStudent = async (id) => {
-  try {
-    await api.delete(`students/${id}/`);
-
-    setStudents((prev) =>
-      prev.filter((student) => student.id !== id)
-    );
-
-    alert('Student deleted successfully!');
-  } catch (error) {
-    console.log('Student deletion error:', error.response?.data);
-    alert('Unable to delete student.');
-  }
-};
-
-
-  // Add or Edit Subject
- const addSubject = async (e) => {
-  e.preventDefault();
-
-  if (!subjectName.trim()) return;
-
-  try {
-    if (editSubject !== null) {
-
-      // Update existing subject in Django
-      const response = await api.patch(
-        `subjects/${editSubject}/`,
-        { name: subjectName.trim() }
-      );
-
-      setSubjects((prev) =>
-        prev.map((subject) =>
-          subject.id === editSubject
-            ? response.data
-            : subject
-        )
-      );
-
-      setEditSubject(null);
-
-    } else {
-
-      // Create new subject in Django
-      const response = await api.post('subjects/', {
-        name: subjectName.trim(),
-      });
-
-      setSubjects((prev) => [...prev, response.data]);
-    }
-
-    setSubjectName('');
-
-  } catch (error) {
-    console.log('Subject error:', error.response?.data);
-    alert('Unable to save subject. Please try again.');
-  }
-};
-
-  // Add Teacher
- const addTeacher = async (e) => {
-  e.preventDefault();
-
-  try {
-    await api.post('teachers/', {
-      name: teacherName,
-      email: teacherEmail,
-      password: teacherPassword,
-      subjects: teacherSubjects,
-    });
-
-    const response = await api.get('teachers/');
-    setTeachers(response.data);
-
-    setTeacherName('');
-    setTeacherEmail('');
-    setTeacherPassword('');
-    setTeacherSubjects([]);
-
-    alert('Teacher added successfully!');
-
-  } catch (error) {
-    console.log('Teacher creation error:', error.response?.data);
-    alert('Unable to add teacher. Please check the details.');
-  }
-}; 
- 
-
-  // Toggle Teacher Subjects
-  const toggleSubject = (name, selected, setCurrentSubjects) => {
-    if (selected) {
-      setCurrentSubjects((prev) =>
-        prev.includes(name) ? prev : [...prev, name]
-      );
-    } else {
-      setCurrentSubjects((prev) =>
-        prev.filter((item) => item !== name)
-      );
+      setStudentName('');
+      setStudentClass('');
+      setStudentAge('');
+      setStudentWhatsApp('');
+      setStudentAlternativeMobile('');
+      setStudentAddress('');
+      setStudentEmail('');
+      setStudentPassword('');
+      setShowStudentForm(false);
+    } catch (error) {
+      console.log('Student error:', error.response?.data);
+      notify.error('Unable to save student. Please check details.');
     }
   };
-  // Update Teacher
-  const updateTeacher = async (e) => {
-  e.preventDefault();
 
-  try {
-    await api.patch(`teachers/${editTeacher}/`, {
-      name: teacherName,
-      email: teacherEmail,
-      subjects: teacherSubjects,
+  const handleEditStudent = (st) => {
+    setEditStudent(st.id);
+    setStudentName(st.name || '');
+    setStudentClass(st.student_class || st.class || '');
+    setStudentAge(st.age || '');
+    setStudentWhatsApp(st.whatsapp_number || '');
+    setStudentAlternativeMobile(st.alternative_mobile || '');
+    setStudentAddress(st.address || '');
+    setStudentEmail(st.email || '');
+    setStudentPassword('');
+    setShowStudentForm(true);
+  };
+
+  const handleDeleteStudent = async (id) => {
+    const confirmed = await confirm({
+      title: 'Delete Student',
+      message: 'Are you sure you want to delete this student?',
+      subMessage: 'This will permanently remove the student profile and associated enrollments.',
+      confirmText: 'Delete Student',
+      cancelText: 'Cancel',
+      variant: 'danger',
     });
+    if (!confirmed) return;
+    try {
+      await api.delete(`students/${id}/`);
+      setStudents((prev) => prev.filter((s) => s.id !== id));
+      notify.success('Student deleted successfully!');
+    } catch (error) {
+      notify.error('Unable to delete student.');
+    }
+  };
 
-    const response = await api.get('teachers/');
-    setTeachers(response.data);
+  const addTeacher = async (e) => {
+    e.preventDefault();
+    setTeacherSaving(true);
+    setTeacherError('');
+    try {
+      await api.post('teachers/', {
+        name: teacherName.trim(),
+        email: teacherEmail.trim(),
+        password: teacherPassword,
+        subjects: teacherSubjects,
+      });
+      const response = await api.get('teachers/');
+      setTeachers(response.data);
+      setTeacherName('');
+      setTeacherEmail('');
+      setTeacherPassword('');
+      setTeacherSubjects([]);
+      setShowTeacherForm(false);
+      notify.success('Teacher added successfully!');
+    } catch (error) {
+      const errData = error.response?.data;
+      const msg =
+        errData?.detail ||
+        errData?.email?.[0] ||
+        errData?.password?.[0] ||
+        'Unable to add teacher. Please check the details.';
+      setTeacherError(msg);
+    } finally {
+      setTeacherSaving(false);
+    }
+  };
 
-    setTeacherName('');
-    setTeacherEmail('');
-    setTeacherSubjects([]);
-    setEditTeacher(null);
+  const updateTeacher = async (e) => {
+    e.preventDefault();
+    if (editTeacher === null) return;
+    setTeacherSaving(true);
+    setTeacherError('');
+    try {
+      const payload = {
+        name: teacherName.trim(),
+        email: teacherEmail.trim(),
+        subjects: teacherSubjects,
+      };
+      if (teacherPassword.trim()) {
+        payload.password = teacherPassword.trim();
+      }
+      await api.patch(`teachers/${editTeacher}/`, payload);
+      const response = await api.get('teachers/');
+      setTeachers(response.data);
+      setTeacherName('');
+      setTeacherEmail('');
+      setTeacherPassword('');
+      setTeacherSubjects([]);
+      setEditTeacher(null);
+      setShowTeacherForm(false);
+      notify.success('Teacher updated successfully!');
+    } catch (error) {
+      const errData = error.response?.data;
+      const msg =
+        errData?.detail ||
+        errData?.email?.[0] ||
+        'Unable to update teacher. Please check the details.';
+      setTeacherError(msg);
+    } finally {
+      setTeacherSaving(false);
+    }
+  };
 
-    alert('Teacher updated successfully!');
-  } catch (error) {
-    console.log('Teacher update error:', error.response?.data);
-    alert('Unable to update teacher.');
-  }
-};
+  const deleteTeacher = async (teacher) => {
+    const confirmed = await confirm({
+      title: 'Delete Teacher',
+      message: `Are you sure you want to delete teacher "${teacher.name}"?`,
+      subMessage: 'This action cannot be undone.',
+      confirmText: 'Delete Teacher',
+      cancelText: 'Cancel',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
+    setDeletingTeacherId(teacher.id);
+    try {
+      await api.delete(`teachers/${teacher.id}/`);
+      const response = await api.get('teachers/');
+      setTeachers(response.data);
+      notify.success('Teacher deleted successfully!');
+    } catch (error) {
+      const msg =
+        error.response?.data?.detail ||
+        'Unable to delete teacher. They may be linked to existing records.';
+      notify.error(msg);
+    } finally {
+      setDeletingTeacherId(null);
+    }
+  };
+
+  const addSubject = async (e) => {
+    e.preventDefault();
+    if (!subjectName.trim()) return;
+    try {
+      if (editSubject !== null) {
+        const response = await api.patch(`subjects/${editSubject}/`, {
+          name: subjectName.trim(),
+        });
+        setSubjects((prev) =>
+          prev.map((s) => (s.id === editSubject ? response.data : s))
+        );
+        setEditSubject(null);
+        notify.success('Subject updated successfully!');
+      } else {
+        const response = await api.post('subjects/', {
+          name: subjectName.trim(),
+        });
+        setSubjects((prev) => [...prev, response.data]);
+        notify.success('Subject added successfully!');
+      }
+      setSubjectName('');
+    } catch (error) {
+      notify.error('Unable to save subject.');
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // RENDER MAIN COMPONENT
+  // -------------------------------------------------------------------------
   return (
-    <div className="admin-layout">
+    <div className="alb-layout">
+      {/* =====================================================================
+          1. LEFT SIDEBAR (Albedo Theme)
+          ===================================================================== */}
+      <aside className={`alb-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+        {/* Logo & Collapse Button */}
+        <div className="alb-sidebar-header">
+          {!sidebarCollapsed && (
+            <div className="alb-logo-wrap" onClick={() => setActiveMenu('Sessions')}>
+              <div className="alb-logo-title">
+                Tutas <span>LMS</span>
+              </div>
+              <div className="alb-logo-subtitle">LEARNING MANAGEMENT SYSTEM</div>
+            </div>
+          )}
+          <button
+            type="button"
+            className="alb-sidebar-toggle"
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              <line x1="9" y1="3" x2="9" y2="21" />
+            </svg>
+          </button>
+        </div>
 
-      {/* Sidebar */}
-      <aside className="admin-sidebar">
-        <h2 className="sidebar-logo">Tutas LMS</h2>
+        {/* Menu Section */}
+        <div className="alb-menu-section-label">
+          {sidebarCollapsed ? '•' : 'MENU'}
+        </div>
 
-        <button onClick={() => setActiveMenu('Dashboard')}>
-          Dashboard
-        </button>
+        <ul className="alb-nav-list">
+          {/* Home / Overview */}
+          <li className="alb-nav-item">
+            <button
+              type="button"
+              className={`alb-nav-btn ${activeMenu === 'Home' ? 'active' : ''}`}
+              onClick={() => setActiveMenu('Home')}
+            >
+              <span className="alb-nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="3" width="7" height="7" />
+                  <rect x="14" y="3" width="7" height="7" />
+                  <rect x="14" y="14" width="7" height="7" />
+                  <rect x="3" y="14" width="7" height="7" />
+                </svg>
+              </span>
+              {!sidebarCollapsed && <span className="alb-nav-text">Home</span>}
+            </button>
+          </li>
 
-        <button onClick={() => setActiveMenu('Students')}>
-          Students
-        </button>
+          {/* Sessions (HERO ITEM matching reference image) */}
+          <li className="alb-nav-item">
+            <button
+              type="button"
+              className={`alb-nav-btn ${activeMenu === 'Sessions' ? 'active' : ''}`}
+              onClick={() => setActiveMenu('Sessions')}
+            >
+              <span className="alb-nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                </svg>
+              </span>
+              {!sidebarCollapsed && (
+                <>
+                  <span className="alb-nav-text">Sessions</span>
+                  <span className="alb-nav-chevron">▾</span>
+                </>
+              )}
+            </button>
+          </li>
 
-        <button onClick={() => setActiveMenu('Teachers')}>
-          Teachers
-        </button>
+          {/* Chat */}
+          <li className="alb-nav-item">
+            <button
+              type="button"
+              className={`alb-nav-btn ${activeMenu === 'Chat' ? 'active' : ''}`}
+              onClick={() => setActiveMenu('Chat')}
+            >
+              <span className="alb-nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+              </span>
+              {!sidebarCollapsed && (
+                <>
+                  <span className="alb-nav-text">Chat</span>
+                  {totalUnreadChat > 0 && (
+                    <span className="alb-nav-badge">{totalUnreadChat}</span>
+                  )}
+                </>
+              )}
+            </button>
+          </li>
 
-        <button onClick={() => setActiveMenu('Subjects')}>
-          Subjects
-        </button>
+          {/* Users (Students & Teachers) */}
+          <li className="alb-nav-item">
+            <button
+              type="button"
+              className={`alb-nav-btn ${activeMenu === 'Users' ? 'active' : ''}`}
+              onClick={() => setActiveMenu('Users')}
+            >
+              <span className="alb-nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+              </span>
+              {!sidebarCollapsed && (
+                <>
+                  <span className="alb-nav-text">Users</span>
+                  <span className="alb-nav-chevron">▾</span>
+                </>
+              )}
+            </button>
+          </li>
 
-        <button onClick={() => setActiveMenu('Sessions')}>
-          Sessions
-        </button>
+          {/* Batches / Subjects */}
+          <li className="alb-nav-item">
+            <button
+              type="button"
+              className={`alb-nav-btn ${activeMenu === 'Batches' ? 'active' : ''}`}
+              onClick={() => setActiveMenu('Batches')}
+            >
+              <span className="alb-nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                  <polyline points="2 17 12 22 22 17" />
+                  <polyline points="2 12 12 17 22 12" />
+                </svg>
+              </span>
+              {!sidebarCollapsed && <span className="alb-nav-text">Batches</span>}
+            </button>
+          </li>
 
-        <button onClick={handleLogout}>
-          Logout
-        </button>
+          {/* Journals / Attendance */}
+          <li className="alb-nav-item">
+            <button
+              type="button"
+              className={`alb-nav-btn ${activeMenu === 'Journals' ? 'active' : ''}`}
+              onClick={() => setActiveMenu('Journals')}
+            >
+              <span className="alb-nav-icon">
+                <span style={{ fontWeight: 800, fontSize: '15px' }}>₹</span>
+              </span>
+              {!sidebarCollapsed && <span className="alb-nav-text">Journals</span>}
+            </button>
+          </li>
+
+          {/* WALLET FEATURE (Requirement 3 & 4) */}
+          <li className="alb-nav-item">
+            <button
+              type="button"
+              className={`alb-nav-btn ${activeMenu === 'Wallet' ? 'active' : ''}`}
+              onClick={() => setActiveMenu('Wallet')}
+            >
+              <span className="alb-nav-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
+                  <line x1="1" y1="10" x2="23" y2="10" />
+                </svg>
+              </span>
+              {!sidebarCollapsed && (
+                <>
+                  <span className="alb-nav-text">Wallet</span>
+                  <span className="alb-nav-wallet-chip">
+                    ₹{totalWalletMonetaryValue.toLocaleString('en-IN')}
+                  </span>
+                </>
+              )}
+            </button>
+          </li>
+        </ul>
+
+        {/* Sidebar Footer */}
+        <div className="alb-sidebar-footer">
+          <button
+            type="button"
+            className="alb-logout-btn"
+            onClick={handleLogout}
+            title="Logout"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            {!sidebarCollapsed && <span>Logout</span>}
+          </button>
+        </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="admin-content">
+      {/* =====================================================================
+          2. MAIN CONTENT AREA
+          ===================================================================== */}
+      <main className="alb-main">
+        {/* ===================================================================
+            TOP BAR HEADER (Back, Title, Search, Request Button, Icons)
+            =================================================================== */}
+        <header className="alb-topbar">
+          <div className="alb-topbar-left">
+            <button
+              type="button"
+              className="alb-back-btn"
+              onClick={() => {
+                if (activeMenu !== 'Sessions') setActiveMenu('Sessions');
+                else navigate(-1);
+              }}
+              title="Back"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+            </button>
+            <h1 className="alb-page-title">{activeMenu}</h1>
+          </div>
 
-        {/* Dashboard */}
-        {activeMenu === 'Dashboard' && (
-          <section className="admin-section admin-home">
+          {/* Search Bar */}
+          <div className="alb-search-wrap">
+            <span className="alb-search-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </span>
+            <input
+              type="text"
+              className="alb-search-input"
+              placeholder="Search..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
 
-            <div className="admin-welcome">
-              <div>
-                <p className="admin-eyebrow">
-                  TUTAS LEARNING MANAGEMENT SYSTEM
-                </p>
+          {/* Top Bar Actions */}
+          <div className="alb-topbar-actions">
+            <button
+              type="button"
+              className="alb-request-btn"
+              onClick={() => {
+                if (students.length > 0) setReqStudentId(String(students[0].id));
+                if (teachers.length > 0) setReqTeacherId(String(teachers[0].id));
+                if (subjects.length > 0) setReqSubjectName(subjects[0].name);
+                setReqStartDate(new Date().toISOString().slice(0, 10));
+                setRequestModalOpen(true);
+              }}
+            >
+              Request
+            </button>
 
-                <h2>Welcome back, Admin! 👋</h2>
+            {/* Export tray */}
+            <button type="button" className="alb-icon-btn" title="Export sessions">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+            </button>
 
+            {/* View Switchers: List & Grid */}
+            <button
+              type="button"
+              className={`alb-icon-btn ${viewMode === 'list' ? 'active' : ''}`}
+              onClick={() => setViewMode('list')}
+              title="List View"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
+                <line x1="3" y1="6" x2="3.01" y2="6" />
+                <line x1="3" y1="12" x2="3.01" y2="12" />
+                <line x1="3" y1="18" x2="3.01" y2="18" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              className={`alb-icon-btn ${viewMode === 'grid' ? 'active' : ''}`}
+              onClick={() => setViewMode('grid')}
+              title="Grid View"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+              </svg>
+            </button>
+
+            {/* Filter */}
+            <button type="button" className="alb-icon-btn" title="Filters">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="4" y1="21" x2="4" y2="14" />
+                <line x1="4" y1="10" x2="4" y2="3" />
+                <line x1="12" y1="21" x2="12" y2="12" />
+                <line x1="12" y1="8" x2="12" y2="3" />
+                <line x1="20" y1="21" x2="20" y2="16" />
+                <line x1="20" y1="12" x2="20" y2="3" />
+                <line x1="1" y1="14" x2="7" y2="14" />
+                <line x1="9" y1="8" x2="15" y2="8" />
+                <line x1="17" y1="16" x2="23" y2="16" />
+              </svg>
+            </button>
+
+            {/* Shortcut key */}
+            <button type="button" className="alb-icon-btn" title="Command menu">
+              ⌘
+            </button>
+
+            {/* Notifications */}
+            <button type="button" className="alb-icon-btn" title="Notifications">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              <span className="alb-notif-badge">85</span>
+            </button>
+
+            {/* User Avatar */}
+            <div
+              className="alb-user-avatar"
+              onClick={() => setActiveMenu('Home')}
+              title="Admin User"
+            >
+              A
+            </div>
+          </div>
+        </header>
+
+        {/* ===================================================================
+            PAGE VIEW: SESSIONS (Hero Reference View)
+            =================================================================== */}
+        {activeMenu === 'Sessions' && (
+          <>
+            {/* Filter Tabs Bar (Active, Action, Low Balance, Upcoming, etc.) */}
+            <div className="alb-filter-tabs-bar">
+              {['Active', 'Action', 'Low Balance', 'Upcoming', 'Pending', 'Completed', 'Meets'].map(
+                (tab) => {
+                  const isLowBal = tab === 'Low Balance';
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      className={`alb-filter-tab ${activeSessionTab === tab ? 'active' : ''} ${isLowBal && tabCounts['Low Balance'] > 0 ? 'low-balance-tab' : ''
+                        }`}
+                      onClick={() => setActiveSessionTab(tab)}
+                    >
+                      <span className="alb-tab-circle" />
+                      <span>{tab}</span>
+                      {tabCounts[tab] !== undefined && (
+                        <span className="alb-tab-count">{tabCounts[tab]}</span>
+                      )}
+                    </button>
+                  );
+                }
+              )}
+            </div>
+
+            {/* Sessions Cards Grid / List */}
+            {filteredSessions.length === 0 ? (
+              <div className="alb-section-card alb-empty-state">
+                <div className="alb-empty-icon">📅</div>
+                <h3>No sessions found</h3>
                 <p>
-                  Manage your students, teachers, courses, and classes
-                  in one place.
+                  No classes match the filter <strong>{activeSessionTab}</strong>. Click{' '}
+                  <strong>Request</strong> to schedule classes.
                 </p>
               </div>
+            ) : viewMode === 'grid' ? (
+              /* 3-Column Grid Matching Reference Image */
+              <div className="alb-sessions-grid">
+                {filteredSessions.map((session, idx) => (
+                  <article className="alb-session-card" key={`${session.classId}-${idx}`}>
+                    {/* Header */}
+                    <div className="alb-card-header">
+                      <span className="alb-card-id">{session.hexId}</span>
+                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                        {session.isLowBalance && (
+                          <span
+                            className="alb-low-bal-chip"
+                            title="Student has 1 or fewer remaining sessions in wallet"
+                          >
+                            ⚠️ Low Bal
+                          </span>
+                        )}
+                        <span
+                          className={`alb-status-badge ${session.status === 'completed'
+                              ? 'completed'
+                              : session.status === 'live'
+                                ? 'live'
+                                : ''
+                            }`}
+                        >
+                          {session.status === 'scheduled'
+                            ? 'Started'
+                            : session.status.charAt(0).toUpperCase() + session.status.slice(1)}
+                        </span>
+                      </div>
+                    </div>
 
-              <div className="admin-welcome-icon">✦</div>
-            </div>
+                    {/* Student & Teacher Row */}
+                    <div className="alb-people-grid">
+                      {/* Student */}
+                      <div className="alb-person-block">
+                        <span className="alb-person-label">STUDENT</span>
+                        <div className="alb-person-content">
+                          <div className="alb-avatar-circle">
+                            {session.studentName.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="alb-person-info">
+                            <h4
+                              className="alb-person-name"
+                              title={session.studentName}
+                              style={{ cursor: session.student ? 'pointer' : 'default' }}
+                              onClick={() => {
+                                if (session.student) {
+                                  navigate(`/student-profile/${session.student.id}`);
+                                }
+                              }}
+                            >
+                              {session.studentName}
+                            </h4>
+                            <span className="alb-person-id">{session.studentCode}</span>
+                          </div>
+                        </div>
+                      </div>
 
-            <div className="admin-stats">
+                      {/* Teacher */}
+                      <div className="alb-person-block">
+                        <span className="alb-person-label">TEACHER</span>
+                        <div className="alb-person-content">
+                          <div
+                            className="alb-avatar-circle"
+                            style={{ background: '#fef3c7', color: '#b45309' }}
+                          >
+                            {session.teacherName.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="alb-person-info">
+                            <h4 className="alb-person-name" title={session.teacherName}>
+                              {session.teacherName}
+                            </h4>
+                            <span className="alb-person-id">{session.teacherCode}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
 
-              <div className="admin-stat-card">
-                <span className="admin-stat-icon">🎓</span>
-                <p className="admin-stat-label">Total Students</p>
-                <h3>{students.length}</h3>
-              </div>
+                    {/* Subject & Schedule Inner Boxes */}
+                    <div className="alb-details-box-grid">
+                      {/* Subject */}
+                      <div className="alb-inner-box">
+                        <div className="alb-box-header">
+                          <svg className="alb-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                          </svg>
+                          <span>SUBJECT</span>
+                        </div>
+                        <h5 className="alb-box-title" title={session.subjectName}>
+                          {session.subjectName}
+                        </h5>
+                        <p className="alb-box-sub">
+                          {session.studentClass} STD • CBSE
+                        </p>
+                      </div>
 
-              <div className="admin-stat-card">
-                <span className="admin-stat-icon">👨‍🏫</span>
-                <p className="admin-stat-label">Total Teachers</p>
-                <h3>{teachers.length}</h3>
-              </div>
+                      {/* Schedule */}
+                      <div className="alb-inner-box">
+                        <div className="alb-box-header">
+                          <svg className="alb-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                            <line x1="16" y1="2" x2="16" y2="6" />
+                            <line x1="8" y1="2" x2="8" y2="6" />
+                            <line x1="3" y1="10" x2="21" y2="10" />
+                          </svg>
+                          <span>SCHEDULE</span>
+                        </div>
+                        <h5 className="alb-box-title" title={formatScheduleDate(session.scheduledDate)}>
+                          {formatScheduleDate(session.scheduledDate)}
+                        </h5>
+                        <p className="alb-box-sub">
+                          🕒 {formatTimeRange(session.startTime, session.endTime)}
+                        </p>
+                      </div>
+                    </div>
 
-              <div className="admin-stat-card">
-                <span className="admin-stat-icon">📚</span>
-                <p className="admin-stat-label">Total Subjects</p>
-                <h3>{subjects.length}</h3>
-              </div>
-
-              <div className="admin-stat-card">
-                <span className="admin-stat-icon">📅</span>
-                <p className="admin-stat-label">Scheduled Classes</p>
-                <h3>{scheduledClasses.length}</h3>
-              </div>
-
-            </div>
-
-            {/* Quick Actions */}
-            <div className="admin-quick-actions">
-              <h3>Quick Actions</h3>
-              <p>Choose what you'd like to manage today.</p>
-
-              <div className="admin-action-grid">
-
-                <button onClick={() => setActiveMenu('Students')}>
-                  <span>🎓</span>
-                  <strong>Manage Students</strong>
-                  <small>Add and manage student records</small>
-                </button>
-
-                <button onClick={() => setActiveMenu('Teachers')}>
-                  <span>👨‍🏫</span>
-                  <strong>Manage Teachers</strong>
-                  <small>Manage teachers and subjects</small>
-                </button>
-
-                <button onClick={() => setActiveMenu('Subjects')}>
-                  <span>📚</span>
-                  <strong>Manage Subjects</strong>
-                  <small>Organize your subjects</small>
-                </button>
-
-                <button onClick={() => setActiveMenu('Sessions')}>
-                  <span>📅</span>
-                  <strong>View Sessions</strong>
-                  <small>View student tuition sessions</small>
-                </button>
-
-              </div>
-            </div>
-
-          </section>
-        )}
-
-        {/* Students */}
-        {activeMenu === 'Students' && (
-          <section className="admin-section">
-
-            <div className="students-page-header">
-              <div>
-                <h2>Students</h2>
-                <p>Manage student profiles and tuition details</p>
-              </div>
-
-              <button
-                className="add-student-btn"
-                onClick={() => setShowStudentForm(true)}
-              >
-                + Add Student
-              </button>
-            </div>
-
-            <div className="student-directory">
-              <div className="directory-heading">
-                <h3>Student Directory</h3>
-                <p>Search and manage your registered students</p>
-              </div>
-
-              <div className="student-search-box">
-                <input
-                  type="text"
-                  placeholder="Search by name or class..."
-                  value={studentSearch}
-                  onChange={(e) => setStudentSearch(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {/* Add Student Form */}
-            {showStudentForm && (
-              <div className="student-form-overlay">
-                <div className="student-form-card">
-
-                  <h2>Add New Student</h2>
-
-                  <form onSubmit={addStudent}>
-                    <h3>Student Details</h3>
-
-                    <input
-                      type="text"
-                      placeholder="Full Name"
-                      value={studentName}
-                      onChange={(e) => setStudentName(e.target.value)}
-                      required
-                    />
-
-                    <input
-                      type="text"
-                      placeholder="Class / Grade"
-                      value={studentClass}
-                      onChange={(e) => setStudentClass(e.target.value)}
-                      required
-                    />
-
-                    <input
-                      type="number"
-                      placeholder="Age"
-                      min="1"
-                      value={studentAge}
-                      onChange={(e) => setStudentAge(e.target.value)}
-                      required
-                    />
-
-                    <input
-                      type="tel"
-                      placeholder="WhatsApp Number"
-                      value={studentWhatsApp}
-                      onChange={(e) => setStudentWhatsApp(e.target.value)}
-                      required
-                    />
-
-                    <input
-                      type="tel"
-                      placeholder="Alternative Mobile Number"
-                      value={studentAlternativeMobile}
-                      onChange={(e) =>
-                        setStudentAlternativeMobile(e.target.value)
-                      }
-                    />
-
-                    <textarea
-                      placeholder="Full Address"
-                      value={studentAddress}
-                      onChange={(e) => setStudentAddress(e.target.value)}
-                      required
-                    />
-
-                    <input
-                      type="email"
-                      placeholder="Student Email ID"
-                      value={studentEmail}
-                      onChange={(e) => setStudentEmail(e.target.value)}
-                      required
-                    />
-
-                    {editStudent === null && (
-                        <input
-                          type="password"
-                          placeholder="Student Password"
-                          value={studentPassword}
-                          onChange={(e) => setStudentPassword(e.target.value)}
-                          required
-                        />
-                    )}
-
-                    <div className="student-form-actions">
-
+                    {/* Card Actions: Reschedule & Meet */}
+                    <div className="alb-card-actions">
                       <button
                         type="button"
-                        onClick={() => setShowStudentForm(false)}
+                        className="alb-reschedule-btn"
+                        onClick={() => openRescheduleModal(session)}
                       >
-                        Cancel
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+                        </svg>
+                        <span>Reschedule</span>
                       </button>
 
-                      <button type="submit">
-                        Add Student
-                      </button>
+                      {/* Report button if submitted (Requirement 7) */}
+                      {(() => {
+                        const rep = classReports.find((r) => String(r.scheduled_class) === String(session.classId));
+                        if (rep) {
+                          return (
+                            <button
+                              type="button"
+                              className="alb-reschedule-btn"
+                              style={{
+                                background: '#ecfdf5',
+                                borderColor: '#a7f3d0',
+                                color: '#059669',
+                                flex: 'none',
+                                padding: '8px 12px',
+                              }}
+                              onClick={() => {
+                                setSelectedReportForView({
+                                  ...rep,
+                                  studentName: session.studentName,
+                                  teacherName: session.teacherName,
+                                  subjectName: session.subjectName,
+                                  studentClass: session.studentClass,
+                                  scheduledDate: session.scheduledDate,
+                                  scheduledTime: `${session.startTime} – ${session.endTime}`,
+                                });
+                                setShowViewReportModal(true);
+                              }}
+                              title="View Submitted Class Report"
+                            >
+                              📄 Report
+                            </button>
+                          );
+                        }
+                        return null;
+                      })()}
 
+                      {session.meetLink && (
+                        <a
+                          href={session.meetLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="alb-meet-btn"
+                          title="Join Google Meet"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <polygon points="23 7 16 12 23 17 23 7" />
+                            <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                          </svg>
+                        </a>
+                      )}
+
+                      {session.isLowBalance && session.student && (
+                        <button
+                          type="button"
+                          className="alb-meet-btn"
+                          style={{
+                            background: '#fef3c7',
+                            borderColor: '#fde68a',
+                            color: '#b45309',
+                          }}
+                          onClick={() => openWalletTopUpModal(session.student, session.enrollmentId)}
+                          title="Recharge Student Wallet"
+                        >
+                          💳
+                        </button>
+                      )}
                     </div>
-                  </form>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              /* List Table View */
+              <div className="alb-sessions-table-card">
+                <table className="alb-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Status</th>
+                      <th>Student</th>
+                      <th>Teacher</th>
+                      <th>Subject</th>
+                      <th>Schedule Date</th>
+                      <th>Time</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredSessions.map((session, idx) => (
+                      <tr key={`row-${session.classId}-${idx}`}>
+                        <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>
+                          {session.hexId}
+                        </td>
+                        <td>
+                          <span
+                            className={`alb-status-badge ${session.status === 'completed' ? 'completed' : ''
+                              }`}
+                          >
+                            {session.status}
+                          </span>
+                        </td>
+                        <td>
+                          <strong>{session.studentName}</strong>
+                          <div style={{ fontSize: '11px', color: '#8c8299' }}>
+                            {session.studentCode}
+                          </div>
+                        </td>
+                        <td>{session.teacherName}</td>
+                        <td>
+                          <strong>{session.subjectName}</strong>
+                        </td>
+                        <td>{formatScheduleDate(session.scheduledDate)}</td>
+                        <td>{formatTimeRange(session.startTime, session.endTime)}</td>
+                        <td>
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <button
+                              type="button"
+                              className="alb-reschedule-btn"
+                              style={{ padding: '5px 10px', fontSize: '12px' }}
+                              onClick={() => openRescheduleModal(session)}
+                            >
+                              Reschedule
+                            </button>
+                            {/* Report button if submitted (Requirement 7) */}
+                      {(() => {
+                        const rep = classReports.find((r) => String(r.scheduled_class) === String(session.classId));
+                        if (rep) {
+                          return (
+                            <button
+                              type="button"
+                              className="alb-reschedule-btn"
+                              style={{
+                                background: '#ecfdf5',
+                                borderColor: '#a7f3d0',
+                                color: '#059669',
+                                flex: 'none',
+                                padding: '8px 12px',
+                              }}
+                              onClick={() => {
+                                setSelectedReportForView({
+                                  ...rep,
+                                  studentName: session.studentName,
+                                  teacherName: session.teacherName,
+                                  subjectName: session.subjectName,
+                                  studentClass: session.studentClass,
+                                  scheduledDate: session.scheduledDate,
+                                  scheduledTime: `${session.startTime} – ${session.endTime}`,
+                                });
+                                setShowViewReportModal(true);
+                              }}
+                              title="View Submitted Class Report"
+                            >
+                              📄 Report
+                            </button>
+                          );
+                        }
+                        return null;
+                      })()}
 
+                      {session.meetLink && (
+                              <a
+                                href={session.meetLink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="alb-meet-btn"
+                                style={{ width: '28px', height: '28px' }}
+                                title="Open Meet"
+                              >
+                                🎥
+                              </a>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ===================================================================
+            PAGE VIEW: WALLET (Requirement 3 & 4)
+            =================================================================== */}
+        {activeMenu === 'Wallet' && (
+          <div className="alb-wallet-container">
+            {/* KPI Metric Cards */}
+            <div className="alb-wallet-kpi-grid">
+              <div className="alb-wallet-kpi-card">
+                <div
+                  className="alb-wallet-kpi-icon"
+                  style={{ background: '#f5eaf8', color: '#79288a' }}
+                >
+                  💳
                 </div>
+                <div className="alb-wallet-kpi-info">
+                  <h4>Total Wallet Balance</h4>
+                  <h3>₹{totalWalletMonetaryValue.toLocaleString('en-IN')}</h3>
+                  <p>{totalRemainingCredits} session credits</p>
+                </div>
+              </div>
+
+              <div className="alb-wallet-kpi-card">
+                <div
+                  className="alb-wallet-kpi-icon"
+                  style={{ background: '#ecfdf5', color: '#059669' }}
+                >
+                  🎓
+                </div>
+                <div className="alb-wallet-kpi-info">
+                  <h4>Active Student Wallets</h4>
+                  <h3>{students.length}</h3>
+                  <p>Registered learners</p>
+                </div>
+              </div>
+
+              <div className="alb-wallet-kpi-card">
+                <div
+                  className="alb-wallet-kpi-icon"
+                  style={{ background: '#fffbeb', color: '#d97706' }}
+                >
+                  ⚠️
+                </div>
+                <div className="alb-wallet-kpi-info">
+                  <h4>Low Balance Wallets</h4>
+                  <h3>{lowBalanceStudentsCount}</h3>
+                  <p>Needs recharge (&le; 1 class)</p>
+                </div>
+              </div>
+
+              <div className="alb-wallet-kpi-card">
+                <div
+                  className="alb-wallet-kpi-icon"
+                  style={{ background: '#eff6ff', color: '#2563eb' }}
+                >
+                  📊
+                </div>
+                <div className="alb-wallet-kpi-info">
+                  <h4>Attended / Billed</h4>
+                  <h3>{totalAttendedSessions}</h3>
+                  <p>Total conducted sessions</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Low Balance Alert Banner */}
+            {lowBalanceStudentsCount > 0 && (
+              <div className="alb-wallet-alert">
+                <div className="alb-wallet-alert-left">
+                  <span style={{ fontSize: '20px' }}>⚠️</span>
+                  <span>
+                    <strong>{lowBalanceStudentsCount} students</strong> have low session balances.
+                    Add credits to avoid class disruption.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="alb-wallet-topup-btn"
+                  onClick={() => {
+                    const lowSt = students.find((st) =>
+                      (st.enrollments || []).some(
+                        (en) =>
+                          Number(en.sessionCount || en.total_sessions || 0) -
+                          Number(en.attendedSessions || 0) <=
+                          1
+                      )
+                    );
+                    if (lowSt) openWalletTopUpModal(lowSt);
+                  }}
+                >
+                  + Quick Recharge
+                </button>
               </div>
             )}
 
-            {/* Registered Students */}
-            <section className="registered-students-section">
+            {/* Student Wallets Ledger Card */}
+            <div className="alb-wallet-card">
+              <div className="alb-wallet-card-header">
+                <h3>Student Wallet Accounts</h3>
+                <span style={{ fontSize: '12px', color: '#8c8299' }}>
+                  Standard Rate: ₹{RATE_PER_SESSION}/Session
+                </span>
+              </div>
 
-              <h3 className="student-list-title">
-                Registered Students
-              </h3>
-
-              <div className="student-cards-grid">
-
-                {students
-                  .filter((student) =>
-                    `${student.name || ''} ${
-                      student.student_class || student.class || ''
-                    }`
-                      .toLowerCase()
-                      .includes(studentSearch.toLowerCase())
-                  )
-                  .map((student) => {
-
-                    const enrollments = student.enrollments || [];
+              <table className="alb-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Class</th>
+                    <th>Enrollments</th>
+                    <th>Credits Progress</th>
+                    <th>Remaining Balance</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.map((st) => {
+                    const enrollments = st.enrollments || [];
+                    const totalCreds = enrollments.reduce(
+                      (sum, en) => sum + Number(en.sessionCount || en.total_sessions || 0),
+                      0
+                    );
+                    const attendedCreds = enrollments.reduce(
+                      (sum, en) => sum + Number(en.attendedSessions || 0),
+                      0
+                    );
+                    const remaining = Math.max(0, totalCreds - attendedCreds);
+                    const percent =
+                      totalCreds > 0 ? Math.min(100, Math.round((attendedCreds / totalCreds) * 100)) : 0;
+                    const isLow = remaining <= 1;
 
                     return (
-                      <div
-                        className="student-summary-card"
-                        key={student.id}
-                      >
-
-                        <h4>
+                      <tr key={`st-wal-${st.id}`}>
+                        <td>
+                          <strong>{st.name}</strong>
+                          <div style={{ fontSize: '11px', color: '#8c8299' }}>
+                            TUT/STU/{String(st.id).padStart(5, '0')}
+                          </div>
+                        </td>
+                        <td>Class {st.student_class || st.class || '10'}</td>
+                        <td>{enrollments.length} subjects</td>
+                        <td style={{ minWidth: '140px' }}>
+                          <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '3px' }}>
+                            {attendedCreds} / {totalCreds} sessions
+                          </div>
+                          <div className="alb-progress-bar-bg">
+                            <div
+                              className={`alb-progress-bar-fill ${isLow ? 'danger' : percent > 75 ? 'warning' : ''
+                                }`}
+                              style={{ width: `${percent}%` }}
+                            />
+                          </div>
+                        </td>
+                        <td>
+                          <strong style={{ color: isLow ? '#dc2626' : '#059669', fontSize: '15px' }}>
+                            {remaining} Credits
+                          </strong>
+                          <div style={{ fontSize: '11px', color: '#8c8299' }}>
+                            ₹{(remaining * RATE_PER_SESSION).toLocaleString('en-IN')}
+                          </div>
+                        </td>
+                        <td>
+                          <span
+                            className={`alb-status-badge ${isLow ? 'live' : 'completed'}`}
+                            style={{ fontSize: '11px' }}
+                          >
+                            {isLow ? 'Low Balance' : 'Healthy'}
+                          </span>
+                        </td>
+                        <td>
                           <button
                             type="button"
-                            className="student-name-link"
-                            onClick={() =>
-                              navigate(`/student-profile/${student.id}`)
-                            }
+                            className="alb-reschedule-btn"
+                            style={{ padding: '6px 14px', fontSize: '12px' }}
+                            onClick={() => openWalletTopUpModal(st)}
                           >
-                            {student.name}
+                            + Add Credits
                           </button>
-                        </h4>
-
-                        <p>
-                          <strong>Class:</strong>{' '}
-                          {student.student_class || '_'}
-                        </p>
-                        <p>
-                            <strong>Tuition Subjects:</strong>{' '}
-                            {[...new Set(
-                              enrollments
-                                .map((item) =>
-                                  typeof item.subject === 'object' && item.subject !== null
-                                    ? item.subject.name
-                                    : subjects.find(
-                                        (subject) =>
-                                          String(subject.id) === String(item.subject)
-                                      )?.name
-                                )
-                                .filter(Boolean)
-                            )].join(', ') || 'None yet'}
-                          </p>
-                        
-  
-
-                        <p>
-                          <strong>Total Tuition Enrollments:</strong>{' '}
-                          {enrollments.length}
-                        </p>
-
-                        <p>
-                          <strong>Total Sessions:</strong>{' '}
-                          {enrollments.reduce(
-                            (total, item) =>
-                              total + Number(item.sessionCount || 0),
-                            0
-                          )}
-                        </p>
-                        <div style={{ display: 'flex', gap: '10px' }}>
-
-                        {/* Edit icon */}
-                        <button
-                          type="button"
-                          title="Edit Student"
-                          onClick={() => handleEditStudent(student)}>
-                          
-                        
-                          ✏️
-                        </button>
-
-                        {/* Delete icon */}
-                        <button
-                          type="button"
-                          title="Delete Student"
-                          style={{ color: 'white', backgroundColor: '#dc3545' }}
-                          onClick={() => handleDeleteStudent(student.id)}
-                        >
-                          🗑️
-                        </button>
-
-                         </div>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            navigate(`/student-profile/${student.id}`)
-                          }
-                        >
-                          View Full Profile
-                        </button>
-
-                      </div>
+                        </td>
+                      </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
 
-                {students.length === 0 && (
-                  <p>No students added yet.</p>
-                )}
-
+            {/* Wallet Transaction Ledger */}
+            {walletLedger.length > 0 && (
+              <div className="alb-wallet-card">
+                <h3>Recent Wallet Transactions</h3>
+                <table className="alb-table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Student</th>
+                      <th>Credits Added</th>
+                      <th>Amount</th>
+                      <th>Note</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {walletLedger.map((tx) => (
+                      <tr key={tx.id}>
+                        <td>{tx.date}</td>
+                        <td>
+                          <strong>{tx.studentName}</strong>
+                        </td>
+                        <td>+{tx.creditsAdded} Credits</td>
+                        <td>
+                          <strong>₹{tx.amount.toLocaleString('en-IN')}</strong>
+                        </td>
+                        <td>{tx.note}</td>
+                        <td>
+                          <span className="alb-status-badge completed">{tx.status}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            </section>
-
-          </section>
+            )}
+          </div>
         )}
 
-        
-        {/* Teachers */}
-          {activeMenu === 'Teachers' && (
-            <section className="admin-section">
+        {/* ===================================================================
+            PAGE VIEW: HOME (Overview)
+            =================================================================== */}
+        {activeMenu === 'Home' && (
+          <div className="alb-section-card">
+            <div className="alb-home-banner">
+              <div>
+                <h2>Welcome to Tutas LMS</h2>
+                <p>
+                  Centralized academic management, session tracking, tutor scheduling, and student
+                  wallet balances.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="alb-request-btn"
+                style={{ padding: '12px 24px', fontSize: '14px' }}
+                onClick={() => setActiveMenu('Sessions')}
+              >
+                View Live Sessions →
+              </button>
+            </div>
 
-              <h2>Manage Teachers</h2>
+            <div className="alb-wallet-kpi-grid">
+              <div
+                className="alb-wallet-kpi-card"
+                onClick={() => setActiveMenu('Sessions')}
+                style={{ cursor: 'pointer' }}
+              >
+                <div
+                  className="alb-wallet-kpi-icon"
+                  style={{ background: '#f5eaf8', color: '#79288a' }}
+                >
+                  📅
+                </div>
+                <div className="alb-wallet-kpi-info">
+                  <h4>Total Scheduled Classes</h4>
+                  <h3>{scheduledClasses.length}</h3>
+                  <p>View sessions</p>
+                </div>
+              </div>
 
-              <form onSubmit={editTeacher !== null ? updateTeacher : addTeacher}>
+              <div
+                className="alb-wallet-kpi-card"
+                onClick={() => {
+                  setActiveMenu('Users');
+                  setUsersSubTab('students');
+                }}
+                style={{ cursor: 'pointer' }}
+              >
+                <div
+                  className="alb-wallet-kpi-icon"
+                  style={{ background: '#ecfdf5', color: '#059669' }}
+                >
+                  🎓
+                </div>
+                <div className="alb-wallet-kpi-info">
+                  <h4>Total Students</h4>
+                  <h3>{students.length}</h3>
+                  <p>Enrolled learners</p>
+                </div>
+              </div>
 
-                <input
-                  type="text"
-                  placeholder="Teacher Name"
-                  value={teacherName}
-                  onChange={(e) => setTeacherName(e.target.value)}
-                  required
-                />
+              <div
+                className="alb-wallet-kpi-card"
+                onClick={() => {
+                  setActiveMenu('Users');
+                  setUsersSubTab('teachers');
+                }}
+                style={{ cursor: 'pointer' }}
+              >
+                <div
+                  className="alb-wallet-kpi-icon"
+                  style={{ background: '#fef3c7', color: '#b45309' }}
+                >
+                  👨‍🏫
+                </div>
+                <div className="alb-wallet-kpi-info">
+                  <h4>Total Teachers</h4>
+                  <h3>{teachers.length}</h3>
+                  <p>Active instructors</p>
+                </div>
+              </div>
 
-                <input
-                  type="email"
-                  placeholder="Teacher Email"
-                  value={teacherEmail}
-                  onChange={(e) => setTeacherEmail(e.target.value)}
-                  required
-                />
+              <div
+                className="alb-wallet-kpi-card"
+                onClick={() => setActiveMenu('Wallet')}
+                style={{ cursor: 'pointer' }}
+              >
+                <div
+                  className="alb-wallet-kpi-icon"
+                  style={{ background: '#eff6ff', color: '#2563eb' }}
+                >
+                  💳
+                </div>
+                <div className="alb-wallet-kpi-info">
+                  <h4>Total Wallet Pool</h4>
+                  <h3>₹{totalWalletMonetaryValue.toLocaleString('en-IN')}</h3>
+                  <p>{totalRemainingCredits} remaining sessions</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
-                {/* Show password only when adding a new teacher */}
-                {editTeacher === null && (
-                  <>
-                    <label>Password</label>
+        {/* ===================================================================
+            PAGE VIEW: USERS (Students & Teachers Management)
+            =================================================================== */}
+        {activeMenu === 'Users' && (
+          <div className="alb-section-card">
+            {/* Segmented Control */}
+            <div style={{ display: 'flex', gap: '10px', borderBottom: '1px solid #eee7f5', paddingBottom: '12px' }}>
+              <button
+                type="button"
+                className={`alb-filter-tab ${usersSubTab === 'students' ? 'active' : ''}`}
+                onClick={() => setUsersSubTab('students')}
+              >
+                Students ({students.length})
+              </button>
+              <button
+                type="button"
+                className={`alb-filter-tab ${usersSubTab === 'teachers' ? 'active' : ''}`}
+                onClick={() => setUsersSubTab('teachers')}
+              >
+                Teachers ({teachers.length})
+              </button>
+            </div>
 
-                    <input
-                      type="password"
-                      placeholder="Teacher password"
-                      value={teacherPassword}
-                      onChange={(e) => setTeacherPassword(e.target.value)}
-                      required
-                    />
-                  </>
-                )}
-
-                <h3>Select Subjects</h3>
-
-                {subjects.length === 0 ? (
-                  <p>Add subjects first in Manage Subjects.</p>
-                ) : (
-                  subjects.map((subject) => (
-                    <label key={subject.id}>
-
-                      <input
-                        type="checkbox"
-                        checked={teacherSubjects.includes(subject.name)}
-                        onChange={(e) =>
-                          toggleSubject(
-                            subject.name,
-                            e.target.checked,
-                            setTeacherSubjects
-                          )
-                        }
-                      />
-
-                      {subject.name}
-
-                    </label>
-                  ))
-                )}
-
-                <button type="submit">
-                  {editTeacher !== null ? 'Update Teacher' : 'Add Teacher'}
-                </button>
-
-                {editTeacher !== null && (
+            {/* Students Tab */}
+            {usersSubTab === 'students' && (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                  <h3 style={{ margin: 0 }}>Registered Students</h3>
                   <button
                     type="button"
+                    className="alb-request-btn"
+                    onClick={() => {
+                      setEditStudent(null);
+                      setStudentName('');
+                      setStudentClass('');
+                      setStudentAge('');
+                      setStudentWhatsApp('');
+                      setStudentAlternativeMobile('');
+                      setStudentAddress('');
+                      setStudentEmail('');
+                      setStudentPassword('');
+                      setShowStudentForm(true);
+                    }}
+                  >
+                    + Add Student
+                  </button>
+                </div>
+
+                <table className="alb-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Class</th>
+                      <th>WhatsApp</th>
+                      <th>Email</th>
+                      <th>Enrollments</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {students.map((st) => (
+                      <tr key={st.id}>
+                        <td>
+                          <button
+                            type="button"
+                            style={{ background: 'none', border: 'none', color: '#79288a', fontWeight: 700, cursor: 'pointer', textAlign: 'left', padding: 0 }}
+                            onClick={() => navigate(`/student-profile/${st.id}`)}
+                          >
+                            {st.name}
+                          </button>
+                          <div style={{ fontSize: '11px', color: '#8c8299' }}>
+                            TUT/STU/{String(st.id).padStart(5, '0')}
+                          </div>
+                        </td>
+                        <td>{st.student_class || st.class || '—'}</td>
+                        <td>{st.whatsapp_number || '—'}</td>
+                        <td>{st.email || '—'}</td>
+                        <td>{(st.enrollments || []).length} Courses</td>
+                        <td>
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <button
+                              type="button"
+                              className="alb-reschedule-btn"
+                              style={{ padding: '4px 10px', fontSize: '12px' }}
+                              onClick={() => handleEditStudent(st)}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="alb-reschedule-btn"
+                              style={{ padding: '4px 10px', fontSize: '12px', background: '#fee2e2', color: '#b91c1c', borderColor: '#fca5a5' }}
+                              onClick={() => handleDeleteStudent(st.id)}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Teachers Tab */}
+            {usersSubTab === 'teachers' && (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                  <h3 style={{ margin: 0 }}>Faculty / Instructors</h3>
+                  <button
+                    type="button"
+                    className="alb-request-btn"
                     onClick={() => {
                       setEditTeacher(null);
                       setTeacherName('');
                       setTeacherEmail('');
-                      setTeacherSubjects([]);
                       setTeacherPassword('');
+                      setTeacherSubjects([]);
+                      setTeacherError('');
+                      setShowTeacherForm(true);
                     }}
                   >
-                    Cancel
+                    + Add Teacher
                   </button>
-                )}
+                </div>
 
-              </form>
+                <table className="alb-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Email</th>
+                      <th>Subjects Assigned</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {teachers.map((tea) => (
+                      <tr key={tea.id}>
+                        <td>
+                          <strong>{tea.name}</strong>
+                          <div style={{ fontSize: '11px', color: '#8c8299' }}>
+                            TUT/TEA/{String(tea.id).padStart(5, '0')}
+                          </div>
+                        </td>
+                        <td>{tea.email}</td>
+                        <td>{(tea.subjects || []).join(', ') || 'General'}</td>
+                        <td>
+                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                            <button
+                              type="button"
+                              className="alb-reschedule-btn"
+                              style={{ padding: '4px 10px', fontSize: '12px' }}
+                              onClick={() => {
+                                setEditTeacher(tea.id);
+                                setTeacherName(tea.name || '');
+                                setTeacherEmail(tea.email || '');
+                                setTeacherPassword('');
+                                setTeacherSubjects(tea.subjects || []);
+                                setTeacherError('');
+                                setShowTeacherForm(true);
+                              }}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="alb-btn-danger-sm"
+                              disabled={deletingTeacherId === tea.id}
+                              onClick={() => deleteTeacher(tea)}
+                              style={{
+                                padding: '4px 10px',
+                                fontSize: '12px',
+                                borderRadius: '6px',
+                                border: '1px solid #fecaca',
+                                background: '#fef2f2',
+                                color: '#dc2626',
+                                fontWeight: 600,
+                                cursor: deletingTeacherId === tea.id ? 'not-allowed' : 'pointer',
+                              }}
+                            >
+                              {deletingTeacherId === tea.id ? 'Deleting...' : 'Delete'}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
 
-              <h3>Teacher List</h3>
+        {/* ===================================================================
+            PAGE VIEW: BATCHES / SUBJECTS
+            =================================================================== */}
+        {activeMenu === 'Batches' && (
+          <div className="alb-section-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0 }}>Course Subjects &amp; Batches</h3>
+            </div>
 
-              {teachers.length === 0 ? (
-                <p>No teachers added yet.</p>
-              ) : (
-                teachers.map((teacher) => (
-                  <div className="admin-list-card" key={teacher.id}>
-
-                    <div>
-                      <p><strong>{teacher.name}</strong></p>
-                      <p>Email: {teacher.email}</p>
-
-                      <p>
-                        Subjects:{' '}
-                        {teacher.subjects?.length
-                          ? teacher.subjects.join(', ')
-                          : 'No subjects assigned'}
-                      </p>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditTeacher(teacher.id);
-                          setTeacherName(teacher.name);
-                          setTeacherEmail(teacher.email);
-                          setTeacherSubjects(teacher.subjects || []);
-                          setTeacherPassword('');
-                        }}
-                      >
-                        Edit
-                      </button>
-
-                      <button
-                        type="button"
-                        style={{
-
-                          backgroundColor: '#dc3545',
-                          color: 'white',
-                          border: 'none',
-                          padding: '8px 14px',
-                          borderRadius: '5px',
-                          cursor: 'pointer'
-
-                          }}
-                        onClick={async () => {
-                          try {
-                            await api.delete(`teachers/${teacher.id}/`);
-
-                            setTeachers((prev) =>
-                              prev.filter((t) => t.id !== teacher.id)
-                            );
-
-                            alert('Teacher deleted successfully!');
-                          } catch (error) {
-                            console.log('Teacher deletion error:', error.response?.data);
-                            alert('Unable to delete teacher.');
-                          }
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-
-                  </div>
-                ))
-              )}
-
-            </section>
-          )}
-
-        {/* Subjects */}
-        {activeMenu === 'Subjects' && (
-          <section className="admin-section">
-
-            <h2>Manage Subjects</h2>
-
-            <form
-              className="subject-form"
-              onSubmit={addSubject}
-            >
-
-              <label htmlFor="subjectName">
-                Subject Name
-              </label>
-
+            <form onSubmit={addSubject} style={{ display: 'flex', gap: '10px', maxWidth: '500px' }}>
               <input
-                id="subjectName"
                 type="text"
-                placeholder="Enter subject name"
+                className="alb-search-input"
+                style={{ borderRadius: '10px', height: '42px' }}
+                placeholder="New subject name (e.g. Chemistry)"
                 value={subjectName}
                 onChange={(e) => setSubjectName(e.target.value)}
                 required
               />
-
-              <button type="submit">
-                {editSubject !== null ? 'Update Subject' : 'Add Subject'}
+              <button type="submit" className="alb-btn-primary">
+                {editSubject !== null ? 'Update' : 'Add Subject'}
               </button>
-
-              {editSubject !== null && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditSubject(null);
-                    setSubjectName('');
-                  }}
-                >
-                  Cancel Edit
-                </button>
-              )}
-
             </form>
 
-            <div className="subject-list-card">
+            <table className="alb-table">
+              <thead>
+                <tr>
+                  <th>Subject</th>
+                  <th>ID</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {subjects.map((sub) => (
+                  <tr key={sub.id}>
+                    <td>
+                      <strong>{sub.name}</strong>
+                    </td>
+                    <td>SUB/{String(sub.id).padStart(4, '0')}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="alb-reschedule-btn"
+                        style={{ padding: '4px 10px', fontSize: '12px' }}
+                        onClick={() => {
+                          setEditSubject(sub.id);
+                          setSubjectName(sub.name);
+                        }}
+                      >
+                        Edit
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-              <h3>Subject List ({subjects.length})</h3>
+        {/* ===================================================================
+            PAGE VIEW: JOURNALS / SESSION REPORTS (Requirement 7)
+            =================================================================== */}
+        {activeMenu === 'Journals' && (
+          <div className="alb-section-card">
+            <h3>Submitted Session Reports</h3>
+            <p style={{ color: '#8c8299' }}>
+              Teaching summaries and portion coverage reports submitted by teachers.
+            </p>
 
-              {subjects.length === 0 ? (
-                <p className="subject-empty">
-                  No subjects added yet.
-                </p>
-              ) : (
-                <div className="subject-list">
-
-                  {subjects.map((subject) => (
-                    <div className="subject-item" key={subject.id}>
-
-                      <span>{subject.name}</span>
-
-                      <div className="subject-actions">
-
+            {classReports.length === 0 ? (
+              <p style={{ color: '#64748b', padding: '10px 0' }}>
+                No session reports submitted yet. When teachers finish classes and submit reports, they will appear here.
+              </p>
+            ) : (
+              <table className="alb-table" style={{ marginBottom: '24px' }}>
+                <thead>
+                  <tr>
+                    <th>Report ID</th>
+                    <th>Class ID</th>
+                    <th>Student</th>
+                    <th>Teacher</th>
+                    <th>Subject</th>
+                    <th>Topic Taught</th>
+                    <th>Portion Covered</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {classReports.map((report) => (
+                    <tr key={report.id}>
+                      <td><strong>#{report.id}</strong></td>
+                      <td>Class #{report.scheduled_class}</td>
+                      <td>
+                        <strong>{report.student_name}</strong>
+                        <div style={{ fontSize: '11px', color: '#8c8299' }}>{report.student_class ? `Class ${report.student_class}` : ''}</div>
+                      </td>
+                      <td>{report.teacher_name}</td>
+                      <td><strong>{report.subject_name}</strong></td>
+                      <td style={{ maxWidth: '180px', overflowWrap: 'break-word' }}>
+                        <strong>{report.topic}</strong>
+                      </td>
+                      <td style={{ maxWidth: '240px', overflowWrap: 'break-word', fontSize: '12px' }}>
+                        {report.portion_covered}
+                      </td>
+                      <td>
                         <button
                           type="button"
-                          className="subject-edit-btn"
+                          className="alb-reschedule-btn"
+                          style={{ padding: '4px 10px', fontSize: '12px' }}
                           onClick={() => {
-                            setSubjectName(subject.name);
-                            setEditSubject(subject.id);
+                            setSelectedReportForView(report);
+                            setShowViewReportModal(true);
                           }}
                         >
-                          Edit
+                          View Report
                         </button>
-                       <button
-                          type="button"
-                           className="subject-delete-btn"
-                          onClick={async () => {
-                        try {
-                          await api.delete(`subjects/${subject.id}/`);
-
-                          setSubjects((prev) =>
-                            prev.filter((s) => s.id !== subject.id)
-                          );
-
-                          if (editSubject === subject.id) {
-                            setEditSubject(null);
-                            setSubjectName('');
-                          }
-
-                          alert('Subject deleted successfully!');
-
-                        } catch (error) {
-                          console.log('Subject deletion error:', error.response?.data);
-                          alert('Unable to delete subject.');
-                        }
-                      }}
-                    >
-                      Delete
-                    </button>
-                        
-                      </div>
-                    </div>
+                      </td>
+                    </tr>
                   ))}
-
-                </div>
-              )}
-
-            </div>
-          </section>
-        )}
-
-        {/* All Sessions */}
-        {activeMenu === 'Sessions' && (
-          <section className="admin-section sessions-page">
-
-            <div className="sessions-page-header">
-              <h2>All Sessions</h2>
-              <p>Student-wise subject and tuition details</p>
-            </div>
-
-            {students.length === 0 ? (
-              <p>No students registered yet.</p>
-            ) : (
-              <div className="all-student-sessions">
-
-                {students.map((student) => {
-                  const enrollments = student.enrollments || [];
-
-                  return enrollments.length === 0 ? null : (
-                    enrollments.map((enrollment) => {
-
-                      const total = Number(enrollment.sessionCount) || 0;
-
-                      const attended =
-                        Number(enrollment.attendedSessions) || 0;
-
-                      const teacher = teachers.find(
-                        (item) =>
-                          String(item.id) === String(enrollment.teacher)
-                      );
-
-                      const enrollmentSubject =
-                        typeof enrollment.subject === 'object' &&
-                        enrollment.subject !== null
-                          ? enrollment.subject.name
-                          : subjects.find(
-                              (item) =>
-                                String(item.id) === String(enrollment.subject)
-                            )?.name || 'Subject';
-
-                      const enrollmentClasses = scheduledClasses
-                          .filter((item) => {
-                            const classEnrollmentId =
-                              typeof item.enrollment === 'object'
-                                ? item.enrollment.id
-                                : item.enrollment;
-
-                            return String(classEnrollmentId) === String(enrollment.id);
-                          })
-                          .sort((a, b) =>
-                            new Date(a.scheduled_date) - new Date(b.scheduled_date)
-                          );
-
-                      return (
-                        <div
-                          className="single-session-card"
-                          key={`${student.id}-${enrollment.id}`}
-                        >
-
-                          <div className="single-session-header">
-
-                            <span className="session-student-icon">
-                              {student.name?.charAt(0).toUpperCase()}
-                            </span>
-
-                            <div>
-                              <h3>{student.name}</h3>
-                              <p>{enrollmentSubject || 'Subject'}</p>
-                            </div>
-
-                          </div>
-
-                          <div className="single-session-details">
-
-                            <p>
-                              <strong>Teacher:</strong>{' '}
-                              {teacher?.name ||
-                                enrollment.teacherName ||
-                                '—'}
-                            </p>
-
-                            <div className="session-counts">
-
-                              <div>
-                                <span>Total</span>
-                                <strong>{total}</strong>
-                              </div>
-
-                              <div>
-                                <span>Attended</span>
-                                <strong>{attended}</strong>
-                              </div>
-
-                              <div>
-                                <span>Remaining</span>
-                                <strong>
-                                  {Math.max(0, total - attended)}
-                                </strong>
-                              </div>
-
-                            </div>
-
-                            <p>
-                              <strong>Tuition Days:</strong>{' '}
-                              {enrollmentClasses.length > 0
-                                ? [...new Set(
-                                    enrollmentClasses.map((item) =>
-                                      new Date(item.scheduled_date + 'T00:00:00').toLocaleDateString(
-                                        'en-US',
-                                        { weekday: 'long' }
-                                      )
-                                    )
-                                  )].join(', ')
-                                : '—'}
-                            </p>
-
-                            <p>
-                              <strong>Start Date:</strong>{' '}
-                              {enrollmentClasses[0]?.scheduled_date || '—'}
-                            </p>
-
-                            <p>
-                              <strong>End Date:</strong>{' '}
-                              {enrollmentClasses.length > 0
-                                ? enrollmentClasses[enrollmentClasses.length - 1].scheduled_date
-                                : '—'}
-                            </p>
-
-                            <p>
-                            <strong>Time:</strong>{' '}
-                            {enrollmentClasses.length > 0
-                              ? `${new Date(`1970-01-01T${enrollmentClasses[0].start_time}`).toLocaleTimeString('en-IN', {
-                                  hour: 'numeric',
-                                  minute: '2-digit',
-                                  hour12: true
-                                })} – ${new Date(`1970-01-01T${enrollmentClasses[0].end_time}`).toLocaleTimeString('en-IN', {
-                                  hour: 'numeric',
-                                  minute: '2-digit',
-                                  hour12: true
-                                })}`
-                              : '—'}
-                          </p>
-
-                          </div>
-
-                        </div>
-                      );
-                    })
-                  );
-                })}
-
-              </div>
+                </tbody>
+              </table>
             )}
 
-          </section>
+            <h3 style={{ marginTop: '20px' }}>Attendance &amp; Class Logs</h3>
+            <p style={{ color: '#8c8299' }}>
+              Real-time attendance log synchronized with scheduled classes.
+            </p>
+            <table className="alb-table">
+              <thead>
+                <tr>
+                  <th>Session ID</th>
+                  <th>Date</th>
+                  <th>Student</th>
+                  <th>Teacher</th>
+                  <th>Subject</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {normalizedSessions.slice(0, 15).map((item, idx) => (
+                  <tr key={`log-${idx}`}>
+                    <td>{item.hexId}</td>
+                    <td>{formatScheduleDate(item.scheduledDate)}</td>
+                    <td>{item.studentName}</td>
+                    <td>{item.teacherName}</td>
+                    <td>{item.subjectName}</td>
+                    <td>
+                      <span className="alb-status-badge completed">Recorded</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
+        {/* ===================================================================
+            PAGE VIEW: CHAT
+            =================================================================== */}
+        {activeMenu === 'Chat' && (
+          <div className="alb-section-card" style={{ minHeight: '540px', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <div>
+                <h3 style={{ margin: 0 }}>Communication Center</h3>
+                <p style={{ color: '#8c8299', margin: '4px 0 0', fontSize: '13px' }}>
+                  Live messaging with students and educators.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="alb-btn-secondary"
+                style={{ padding: '6px 14px', fontSize: '12px' }}
+                onClick={() => {
+                  fetchChatContacts();
+                  if (selectedChatUser) fetchChatMessages(selectedChatUser.id, false);
+                }}
+              >
+                ↻ Refresh
+              </button>
+            </div>
+
+            <div className="alb-chat-container">
+              {/* Contacts Sidebar */}
+              <div className="alb-chat-sidebar">
+                <div style={{ padding: '12px', borderBottom: '1px solid #eee7f5' }}>
+                  <input
+                    type="text"
+                    placeholder="Search students or teachers..."
+                    value={chatSearch}
+                    onChange={(e) => setChatSearch(e.target.value)}
+                    className="alb-search-input"
+                    style={{ width: '100%', height: '36px', borderRadius: '8px', paddingLeft: '12px', fontSize: '13px', marginBottom: '8px' }}
+                  />
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    {['all', 'student', 'teacher'].map((roleOpt) => (
+                      <button
+                        key={roleOpt}
+                        type="button"
+                        onClick={() => setChatRoleFilter(roleOpt)}
+                        style={{
+                          flex: 1,
+                          padding: '5px 8px',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          borderRadius: '6px',
+                          border: '1px solid',
+                          borderColor: chatRoleFilter === roleOpt ? '#79288a' : '#e2d9ec',
+                          background: chatRoleFilter === roleOpt ? '#79288a' : '#fff',
+                          color: chatRoleFilter === roleOpt ? '#fff' : '#645973',
+                          cursor: 'pointer',
+                          textTransform: 'capitalize',
+                        }}
+                      >
+                        {roleOpt === 'all' ? 'All' : `${roleOpt}s`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="alb-chat-contacts-list">
+                  {chatContacts
+                    .filter((c) => {
+                      const matchesRole = chatRoleFilter === 'all' || c.role === chatRoleFilter;
+                      const q = chatSearch.trim().toLowerCase();
+                      const matchesQuery =
+                        !q ||
+                        (c.name || '').toLowerCase().includes(q) ||
+                        (c.email || '').toLowerCase().includes(q);
+                      return matchesRole && matchesQuery;
+                    })
+                    .map((contact) => {
+                      const isSelected = selectedChatUser?.id === contact.id;
+                      return (
+                        <div
+                          key={contact.id}
+                          className={`alb-chat-contact-item ${isSelected ? 'active' : ''}`}
+                          onClick={() => {
+                            setSelectedChatUser(contact);
+                            fetchChatMessages(contact.id, false);
+                          }}
+                        >
+                          <div className="alb-avatar-circle" style={{ width: '36px', height: '36px', fontSize: '14px' }}>
+                            {(contact.name || 'U').charAt(0).toUpperCase()}
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <strong style={{ fontSize: '13px', color: '#241b35', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {contact.name}
+                              </strong>
+                              {contact.unread_count > 0 && (
+                                <span className="alb-nav-badge" style={{ marginLeft: '6px' }}>
+                                  {contact.unread_count}
+                                </span>
+                              )}
+                            </div>
+                            <div style={{ fontSize: '11px', color: '#8c8299', textTransform: 'capitalize' }}>
+                              {contact.role} {contact.extra_info ? `• ${contact.extra_info}` : ''}
+                            </div>
+                            {contact.last_message && (
+                              <div style={{ fontSize: '11px', color: '#645973', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
+                                {contact.last_message}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  {chatContacts.length === 0 && (
+                    <div style={{ padding: '20px', textAlign: 'center', fontSize: '13px', color: '#8c8299' }}>
+                      No contacts available.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Conversation Panel */}
+              <div className="alb-chat-main">
+                {!selectedChatUser ? (
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', color: '#8c8299', padding: '24px' }}>
+                    <div style={{ fontSize: '36px', marginBottom: '10px' }}>💬</div>
+                    <h4 style={{ margin: '0 0 6px', color: '#241b35' }}>Select a conversation</h4>
+                    <p style={{ margin: 0, fontSize: '13px' }}>Choose a student or teacher from the list to view and send messages.</p>
+                  </div>
+                ) : (
+                  <>
+                    {/* Chat Header */}
+                    <div className="alb-chat-header">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <div className="alb-avatar-circle">
+                          {(selectedChatUser.name || 'U').charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <strong style={{ fontSize: '14px', color: '#241b35', display: 'block' }}>
+                            {selectedChatUser.name}
+                          </strong>
+                          <span style={{ fontSize: '11px', color: '#8c8299', textTransform: 'capitalize' }}>
+                            {selectedChatUser.role} • {selectedChatUser.email}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Messages List */}
+                    <div className="alb-chat-messages">
+                      {chatLoading ? (
+                        <div style={{ textAlign: 'center', padding: '24px', color: '#8c8299', fontSize: '13px' }}>
+                          Loading messages...
+                        </div>
+                      ) : chatMessages.length === 0 ? (
+                        <div style={{ textAlign: 'center', padding: '32px', color: '#8c8299', fontSize: '13px' }}>
+                          No messages yet. Start the conversation below!
+                        </div>
+                      ) : (
+                        chatMessages.map((msg) => {
+                          const isMine =
+                            String(msg.sender) === String(currentUser?.id) ||
+                            msg.sender_role === 'admin';
+                          return (
+                            <div
+                              key={msg.id}
+                              className={`alb-chat-bubble-wrap ${isMine ? 'mine' : 'theirs'}`}
+                            >
+                              <div className={`alb-chat-bubble ${isMine ? 'mine' : 'theirs'}`}>
+                                {!isMine && (
+                                  <div className="alb-chat-sender">{msg.sender_name}</div>
+                                )}
+                                <div className="alb-chat-text">{msg.message}</div>
+                                <div className="alb-chat-time">
+                                  {msg.created_at
+                                    ? new Date(msg.created_at).toLocaleTimeString([], {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })
+                                    : ''}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                      <div ref={chatMessagesEndRef} />
+                    </div>
+
+                    {chatError && (
+                      <div style={{ padding: '6px 14px', background: '#fef2f2', color: '#dc2626', fontSize: '12px' }}>
+                        {chatError}
+                      </div>
+                    )}
+
+                    {/* Message Input */}
+                    <form className="alb-chat-input-bar" onSubmit={handleSendChatMessage}>
+                      <input
+                        type="text"
+                        placeholder={`Message ${selectedChatUser.name}...`}
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        disabled={chatSending}
+                      />
+                      <button
+                        type="submit"
+                        className="alb-btn-primary"
+                        disabled={chatSending || !chatInput.trim()}
+                      >
+                        {chatSending ? 'Sending...' : 'Send'}
+                      </button>
+                    </form>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </main>
+
+      {/* =====================================================================
+          3. RESCHEDULE MODAL (Functional with Django API)
+          ===================================================================== */}
+      {rescheduleModalOpen && selectedSessionForReschedule && (
+        <div
+          className="alb-modal-overlay"
+          onClick={(e) => {
+            if (e.target.classList.contains('alb-modal-overlay')) {
+              setRescheduleModalOpen(false);
+            }
+          }}
+        >
+          <div className="alb-modal-card">
+            <div className="alb-modal-header">
+              <div>
+                <h3 className="alb-modal-title">Reschedule Session</h3>
+                <span style={{ fontSize: '12px', color: '#79288a', fontWeight: 600 }}>
+                  {selectedSessionForReschedule.hexId} • {selectedSessionForReschedule.studentName}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="alb-modal-close-btn"
+                onClick={() => setRescheduleModalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveReschedule}>
+              <div className="alb-modal-body">
+                <div style={{ background: '#fbf9fd', border: '1px solid #f0e8f6', borderRadius: '10px', padding: '12px' }}>
+                  <p style={{ margin: '0 0 4px', fontSize: '12px', color: '#8c8299' }}>
+                    SUBJECT &amp; INSTRUCTOR
+                  </p>
+                  <strong style={{ color: '#1f162b' }}>
+                    {selectedSessionForReschedule.subjectName}
+                  </strong>{' '}
+                  with <span>{selectedSessionForReschedule.teacherName}</span>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    New Scheduled Date *
+                  </label>
+                  <input
+                    type="date"
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    value={newDate}
+                    onChange={(e) => setNewDate(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      Start Time *
+                    </label>
+                    <input
+                      type="time"
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={newStartTime}
+                      onChange={(e) => setNewStartTime(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      End Time *
+                    </label>
+                    <input
+                      type="time"
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={newEndTime}
+                      onChange={(e) => setNewEndTime(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Google Meet Link (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    placeholder="https://meet.google.com/xxx-xxxx-xxx"
+                    value={newMeetLink}
+                    onChange={(e) => setNewMeetLink(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="alb-modal-footer">
+                <button
+                  type="button"
+                  className="alb-btn-secondary"
+                  onClick={() => setRescheduleModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="alb-btn-primary"
+                  disabled={isSubmittingReschedule}
+                >
+                  {isSubmittingReschedule ? 'Saving...' : 'Confirm Reschedule'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          4. REQUEST / SCHEDULE NEW SESSION MODAL
+          ===================================================================== */}
+      {requestModalOpen && (
+        <div
+          className="alb-modal-overlay"
+          onClick={(e) => {
+            if (e.target.classList.contains('alb-modal-overlay')) {
+              setRequestModalOpen(false);
+            }
+          }}
+        >
+          <div className="alb-modal-card">
+            <div className="alb-modal-header">
+              <h3 className="alb-modal-title">Schedule New Session (Request)</h3>
+              <button
+                type="button"
+                className="alb-modal-close-btn"
+                onClick={() => setRequestModalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateRequestSession}>
+              <div className="alb-modal-body">
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Select Student *
+                  </label>
+                  <select
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    value={reqStudentId}
+                    onChange={(e) => setReqStudentId(e.target.value)}
+                    required
+                  >
+                    <option value="">Choose student</option>
+                    {students.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name} (Class {st.student_class || st.class || '10'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      Teacher *
+                    </label>
+                    <select
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={reqTeacherId}
+                      onChange={(e) => setReqTeacherId(e.target.value)}
+                      required
+                    >
+                      <option value="">Choose teacher</option>
+                      {teachers.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      Subject *
+                    </label>
+                    <select
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={reqSubjectName}
+                      onChange={(e) => setReqSubjectName(e.target.value)}
+                      required
+                    >
+                      <option value="">Choose subject</option>
+                      {subjects.map((sub) => (
+                        <option key={sub.id} value={sub.name}>
+                          {sub.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      Total Sessions
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={reqSessionCount}
+                      onChange={(e) => setReqSessionCount(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      Start Date *
+                    </label>
+                    <input
+                      type="date"
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={reqStartDate}
+                      onChange={(e) => setReqStartDate(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      Start Time
+                    </label>
+                    <input
+                      type="time"
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={reqStartTime}
+                      onChange={(e) => setReqStartTime(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      End Time
+                    </label>
+                    <input
+                      type="time"
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={reqEndTime}
+                      onChange={(e) => setReqEndTime(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Google Meet Link (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    placeholder="https://meet.google.com/xxx-xxxx-xxx"
+                    value={reqMeetLink}
+                    onChange={(e) => setReqMeetLink(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="alb-modal-footer">
+                <button
+                  type="button"
+                  className="alb-btn-secondary"
+                  onClick={() => setRequestModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="alb-btn-primary"
+                  disabled={isSubmittingRequest}
+                >
+                  {isSubmittingRequest ? 'Scheduling...' : 'Save & Request Session'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          5. WALLET TOP-UP / RECHARGE MODAL (Requirement 3 & 4)
+          ===================================================================== */}
+      {walletModalOpen && walletSelectedStudent && (
+        <div
+          className="alb-modal-overlay"
+          onClick={(e) => {
+            if (e.target.classList.contains('alb-modal-overlay')) {
+              setWalletModalOpen(false);
+            }
+          }}
+        >
+          <div className="alb-modal-card">
+            <div className="alb-modal-header">
+              <div>
+                <h3 className="alb-modal-title">Student Wallet Recharge</h3>
+                <span style={{ fontSize: '12px', color: '#79288a', fontWeight: 600 }}>
+                  Credit sessions for {walletSelectedStudent.name}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="alb-modal-close-btn"
+                onClick={() => setWalletModalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmWalletCredit}>
+              <div className="alb-modal-body">
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Select Subject Enrollment *
+                  </label>
+                  <select
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    value={walletSelectedEnrollmentId}
+                    onChange={(e) => setWalletSelectedEnrollmentId(e.target.value)}
+                    required
+                  >
+                    {(walletSelectedStudent.enrollments || []).map((en) => {
+                      const sub = subjects.find(
+                        (s) => String(s.id) === String(en.subject?.id || en.subject)
+                      );
+                      const subName = sub?.name || (typeof en.subject === 'object' ? en.subject.name : 'Subject');
+                      const rem =
+                        Number(en.sessionCount || en.total_sessions || 0) -
+                        Number(en.attendedSessions || 0);
+                      return (
+                        <option key={en.id || en.enrollmentId} value={en.id || en.enrollmentId}>
+                          {subName} ({rem} sessions left)
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Session Credits to Add
+                  </label>
+                  <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+                    {[4, 8, 12, 16, 24].map((num) => (
+                      <button
+                        key={num}
+                        type="button"
+                        className={`alb-filter-tab ${walletAddCredits === num ? 'active' : ''}`}
+                        onClick={() => setWalletAddCredits(num)}
+                        style={{ padding: '6px 14px' }}
+                      >
+                        +{num} Classes
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="number"
+                    min="1"
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    value={walletAddCredits}
+                    onChange={(e) => setWalletAddCredits(Number(e.target.value))}
+                    required
+                  />
+                </div>
+
+                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <span style={{ fontSize: '13px', color: '#166534' }}>Estimated Amount:</span>
+                    <strong style={{ fontSize: '16px', color: '#15803d' }}>
+                      ₹{(walletAddCredits * RATE_PER_SESSION).toLocaleString('en-IN')}
+                    </strong>
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#16a34a' }}>
+                    Calculation: {walletAddCredits} sessions &times; ₹{RATE_PER_SESSION}/session
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Payment Note / Reference
+                  </label>
+                  <input
+                    type="text"
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    placeholder="e.g. GPay / Bank Transfer #94827"
+                    value={walletPaymentNote}
+                    onChange={(e) => setWalletPaymentNote(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="alb-modal-footer">
+                <button
+                  type="button"
+                  className="alb-btn-secondary"
+                  onClick={() => setWalletModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="alb-btn-primary"
+                  disabled={isSubmittingWallet}
+                >
+                  {isSubmittingWallet ? 'Updating...' : 'Confirm Wallet Credit'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          6. ADD / EDIT STUDENT MODAL (Preserved from original code)
+          ===================================================================== */}
+      {showStudentForm && (
+        <div
+          className="alb-modal-overlay"
+          onClick={(e) => {
+            if (e.target.classList.contains('alb-modal-overlay')) {
+              setShowStudentForm(false);
+            }
+          }}
+        >
+          <div className="alb-modal-card">
+            <div className="alb-modal-header">
+              <h3 className="alb-modal-title">
+                {editStudent !== null ? 'Edit Student Details' : 'Register New Student'}
+              </h3>
+              <button
+                type="button"
+                className="alb-modal-close-btn"
+                onClick={() => setShowStudentForm(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={addStudent}>
+              <div className="alb-modal-body">
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    value={studentName}
+                    onChange={(e) => setStudentName(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      Class / Grade *
+                    </label>
+                    <input
+                      type="text"
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={studentClass}
+                      onChange={(e) => setStudentClass(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      Age *
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={studentAge}
+                      onChange={(e) => setStudentAge(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      WhatsApp Number *
+                    </label>
+                    <input
+                      type="tel"
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={studentWhatsApp}
+                      onChange={(e) => setStudentWhatsApp(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      Alternative Phone
+                    </label>
+                    <input
+                      type="tel"
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={studentAlternativeMobile}
+                      onChange={(e) => setStudentAlternativeMobile(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Email Address *
+                  </label>
+                  <input
+                    type="email"
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    value={studentEmail}
+                    onChange={(e) => setStudentEmail(e.target.value)}
+                    required
+                  />
+                </div>
+
+                {editStudent === null && (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                      Password *
+                    </label>
+                    <input
+                      type="password"
+                      className="alb-search-input"
+                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                      value={studentPassword}
+                      onChange={(e) => setStudentPassword(e.target.value)}
+                      required
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Residential Address *
+                  </label>
+                  <textarea
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '70px', padding: '10px 14px' }}
+                    value={studentAddress}
+                    onChange={(e) => setStudentAddress(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="alb-modal-footer">
+                <button
+                  type="button"
+                  className="alb-btn-secondary"
+                  onClick={() => setShowStudentForm(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="alb-btn-primary">
+                  {editStudent !== null ? 'Update Student' : 'Save Student'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          7. ADD / EDIT TEACHER MODAL
+          ===================================================================== */}
+      {showTeacherForm && (
+        <div
+          className="alb-modal-overlay"
+          onClick={(e) => {
+            if (e.target.classList.contains('alb-modal-overlay')) {
+              setShowTeacherForm(false);
+            }
+          }}
+        >
+          <div className="alb-modal-card">
+            <div className="alb-modal-header">
+              <h3 className="alb-modal-title">
+                {editTeacher !== null ? 'Edit Teacher Details' : 'Add New Teacher'}
+              </h3>
+              <button
+                type="button"
+                className="alb-modal-close-btn"
+                onClick={() => setShowTeacherForm(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={editTeacher !== null ? updateTeacher : addTeacher}>
+              <div className="alb-modal-body">
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    value={teacherName}
+                    onChange={(e) => setTeacherName(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Email Address *
+                  </label>
+                  <input
+                    type="email"
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    value={teacherEmail}
+                    onChange={(e) => setTeacherEmail(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    {editTeacher !== null ? 'New Password (optional)' : 'Password *'}
+                  </label>
+                  <input
+                    type="password"
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    placeholder={editTeacher !== null ? 'Leave blank to keep current password' : 'Enter password'}
+                    value={teacherPassword}
+                    onChange={(e) => setTeacherPassword(e.target.value)}
+                    required={editTeacher === null}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '8px' }}>
+                    Assigned Subjects
+                  </label>
+                  {subjects.length === 0 ? (
+                    <p style={{ fontSize: '12px', color: '#8c8299', margin: 0 }}>
+                      No subjects available. Add subjects under Batches first.
+                    </p>
+                  ) : (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      {subjects.map((sub) => {
+                        const checked = teacherSubjects.includes(sub.name);
+                        return (
+                          <label
+                            key={sub.id}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              padding: '6px 12px',
+                              borderRadius: '8px',
+                              border: '1px solid',
+                              borderColor: checked ? '#79288a' : '#e2d9ec',
+                              background: checked ? '#f8f2fa' : '#fff',
+                              color: checked ? '#79288a' : '#475569',
+                              fontSize: '13px',
+                              fontWeight: checked ? 600 : 500,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setTeacherSubjects((prev) => [...prev, sub.name]);
+                                } else {
+                                  setTeacherSubjects((prev) =>
+                                    prev.filter((name) => name !== sub.name)
+                                  );
+                                }
+                              }}
+                            />
+                            {sub.name}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {teacherError && (
+                  <div style={{ color: '#dc2626', fontSize: '13px', fontWeight: 600 }}>
+                    ⚠️ {teacherError}
+                  </div>
+                )}
+              </div>
+
+              <div className="alb-modal-footer">
+                <button
+                  type="button"
+                  className="alb-btn-secondary"
+                  onClick={() => setShowTeacherForm(false)}
+                  disabled={teacherSaving}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="alb-btn-primary" disabled={teacherSaving}>
+                  {teacherSaving
+                    ? 'Saving...'
+                    : editTeacher !== null
+                    ? 'Update Teacher'
+                    : 'Save Teacher'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* =====================================================================
+          8. VIEW CLASS REPORT MODAL (ADMIN DASHBOARD - Requirement 7)
+          ===================================================================== */}
+      {showViewReportModal && selectedReportForView && (
+        <div
+          className="alb-modal-overlay"
+          onClick={(e) => {
+            if (e.target.classList.contains('alb-modal-overlay')) {
+              setShowViewReportModal(false);
+            }
+          }}
+        >
+          <div className="alb-modal-card">
+            <div className="alb-modal-header">
+              <div>
+                <h3 className="alb-modal-title">Session Class Report</h3>
+                <span style={{ fontSize: '12px', color: '#79288a', fontWeight: 600 }}>
+                  Report #{selectedReportForView.id} · Class #{selectedReportForView.scheduled_class}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="alb-modal-close-btn"
+                onClick={() => setShowViewReportModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="alb-modal-body">
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '14px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <span style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>Student:</span>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>
+                    {selectedReportForView.studentName || selectedReportForView.student_name}
+                  </div>
+                </div>
+
+                <div>
+                  <span style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>Teacher:</span>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>
+                    {selectedReportForView.teacherName || selectedReportForView.teacher_name}
+                  </div>
+                </div>
+
+                <div>
+                  <span style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>Subject:</span>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>
+                    {selectedReportForView.subjectName || selectedReportForView.subject_name}
+                  </div>
+                </div>
+
+                <div>
+                  <span style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>Class / Grade:</span>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>
+                    {selectedReportForView.studentClass || selectedReportForView.student_class || 'Class 10'}
+                  </div>
+                </div>
+
+                <div>
+                  <span style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>Date:</span>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>
+                    {selectedReportForView.scheduledDate || selectedReportForView.scheduled_date}
+                  </div>
+                </div>
+
+                <div>
+                  <span style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>Time:</span>
+                  <div style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>
+                    {selectedReportForView.scheduledTime || selectedReportForView.scheduled_time}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ background: '#f8fafc', border: '1px solid #edf2f7', borderRadius: '10px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>
+                  Topic Taught:
+                </span>
+                <h4 style={{ margin: 0, fontSize: '15px', color: '#0f172a' }}>
+                  {selectedReportForView.topic}
+                </h4>
+              </div>
+
+              <div style={{ background: '#f8fafc', border: '1px solid #edf2f7', borderRadius: '10px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <span style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 700 }}>
+                  Portion Covered:
+                </span>
+                <p style={{ margin: 0, fontSize: '13px', color: '#334155', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+                  {selectedReportForView.portion_covered}
+                </p>
+              </div>
+            </div>
+
+            <div className="alb-modal-footer">
+              <button
+                type="button"
+                className="alb-btn-secondary"
+                onClick={() => setShowViewReportModal(false)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

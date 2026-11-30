@@ -10,6 +10,9 @@ from .models import ChatMessage, User
 from .serializers import ChatMessageSerializer, LoginSerializer
 
 
+VALID_ROLES = {'admin', 'teacher', 'student'}
+
+
 class LoginView(APIView):
 
     permission_classes = [AllowAny]
@@ -21,6 +24,12 @@ class LoginView(APIView):
         if serializer.is_valid():
 
             user = serializer.validated_data['user']
+
+            if not user.role or user.role not in VALID_ROLES:
+                return Response(
+                    {'detail': 'Your account role is missing or invalid. Please contact an administrator.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
             token, created = Token.objects.get_or_create(
                 user=user
@@ -55,6 +64,11 @@ class CurrentUserView(APIView):
 
     def get(self, request):
         user = request.user
+        if not user.role or user.role not in VALID_ROLES:
+            return Response(
+                {'detail': 'Your account role is missing or invalid. Please contact an administrator.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         return Response({
             'user_id': user.id,
             'email': user.email,

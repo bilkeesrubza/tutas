@@ -1,7 +1,8 @@
-import React, { useState ,useEffect} from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './TeacherDashboard.css';
-import api from '../api'; // Import the api module
+import api from '../api';
+import { useFeedback } from '../components/FeedbackProvider';
 
 function TeacherDashboard({
   scheduledClasses = [],
@@ -10,212 +11,260 @@ function TeacherDashboard({
   subjects = [],
   students = [],
   currentUser,
-  handleLogout
+  handleLogout,
+  isLoadingData = false,
 }) {
+  const { notify } = useFeedback();
   const [activeMenu, setActiveMenu] = useState('Dashboard');
-  const [attendanceRecords, setAttendanceRecords] = useState([]); // State to hold attendance data
+  const [isLoadingTeacher, setIsLoadingTeacher] = useState(false);
+
+  const [classReports, setClassReports] = useState([]);
   const [selectedSubject, setSelectedSubject] = useState(null);
   const navigate = useNavigate();
 
+  // Report Form Modal States (Requirements 2, 3, 4, 5)
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [selectedClassForReport, setSelectedClassForReport] = useState(null);
+  const [reportTopic, setReportTopic] = useState('');
+  const [reportPortionCovered, setReportPortionCovered] = useState('');
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+  const [reportError, setReportError] = useState('');
+
+  // Report Viewing Modal States (Requirement 7)
+  const [showViewReportModal, setShowViewReportModal] = useState(false);
+  const [selectedReportForView, setSelectedReportForView] = useState(null);
+
   useEffect(() => {
-  const fetchClasses = async () => {
-  try {
-    const response = await api.get('classes/');
-    setScheduledClasses(response.data);
+    const fetchTeacherData = async () => {
+      setIsLoadingTeacher(true);
+      try {
+        const [classesRes, reportsRes] = await Promise.all([
+          api.get('classes/'),
+          api.get('reports/').catch(() => ({ data: [] })),
+        ]);
 
-    const attendanceResponse = await api.get('attendance/');
-    setAttendanceRecords(attendanceResponse.data);
+        setScheduledClasses(classesRes.data);
+        if (reportsRes.data) {
+          setClassReports(reportsRes.data);
+        }
+      } catch (error) {
+        console.log('Error fetching teacher data:', error.response?.data || error);
+      } finally {
+        setIsLoadingTeacher(false);
+      }
+    };
 
-  } catch (error) {
-    console.log('Error fetching teacher data:', error.response?.data);
-  }
-};
+    fetchTeacherData();
+  }, [setScheduledClasses]);
 
-  fetchClasses();
-}, [setScheduledClasses]);
-
-  // Find the logged-in teacher, rather than always using teachers[0]
+  // Find the logged-in teacher
   const teacher = teachers.find(
-  (item) => item.email === currentUser?.email
-) || {};
-  
+    (item) => item.email?.toLowerCase() === currentUser?.email?.toLowerCase()
+  ) || {};
 
   const teacherName = teacher.name || 'Teacher';
   const teacherEmail = teacher.email || 'No email available';
   const teacherSubjects = Array.isArray(teacher.subjects)
     ? teacher.subjects
     : [];
-  console.log(students.map(student => student.enrollments));
-  // Filter classes belonging to this teacher
+
   const myClasses = scheduledClasses;
 
-// Function to get the enrollment object for a given class item
-const getEnrollment = (item) => {
-  const enrollmentId =
-    typeof item.enrollment === 'object'
-      ? item.enrollment.id
-      : item.enrollment;
+  // Enrollment helper
+  const getEnrollment = (item) => {
+    if (!item) return null;
+    const enrollmentId =
+      typeof item.enrollment === 'object' && item.enrollment !== null
+        ? item.enrollment.id
+        : item.enrollment;
 
-  for (const student of students) {
-    const enrollment = student.enrollments?.find(
-      (enrollmentItem) =>
-        String(enrollmentItem.id) === String(enrollmentId)
-    );
-
-    if (enrollment) {
-      return enrollment;
+    for (const student of students) {
+      const enrollment = student.enrollments?.find(
+        (enrollmentItem) => String(enrollmentItem.id) === String(enrollmentId)
+      );
+      if (enrollment) return enrollment;
     }
-  }
+    return null;
+  };
 
-  return null;
-};
-const getStudentForClass = (item) => {
-  const enrollmentId =
-    typeof item.enrollment === 'object'
-      ? item.enrollment.id
-      : item.enrollment;
+  // Student helper
+  const getStudentForClass = (item) => {
+    if (!item) return null;
+    const enrollmentId =
+      typeof item.enrollment === 'object' && item.enrollment !== null
+        ? item.enrollment.id
+        : item.enrollment;
 
-  return students.find((student) =>
-    student.enrollments?.some(
-      (enrollment) =>
-        String(enrollment.id) === String(enrollmentId)
-    )
-  );
-};
-const getAttendanceForClass = (item) => {
-  const student = getStudentForClass(item);
-
-  if (!student) return null;
-
-  return attendanceRecords.find(
-    (record) =>
-      String(record.scheduled_class) === String(item.id) &&
-      String(record.student) === String(student.id)
-  );
-};
-
-const getSubjectName = (item) => {
-  const enrollment = getEnrollment(item);
-  const subject = enrollment?.subject;
-
-  if (typeof subject === 'object' && subject !== null) {
-    return subject.name || 'Subject';
-  }
-
-  return (
-    subjects.find(
-      (item) => String(item.id) === String(subject)
-    )?.name || 'Subject'
-  );
-};
-   
+    return students.find((student) =>
+      student.enrollments?.some(
+        (enrollment) => String(enrollment.id) === String(enrollmentId)
+      )
+    );
+  };
 
 
-// Function to determine the status of a class based on its scheduled date and time
- const getClassStatus = (item) => {
-  if (item.status === 'completed') {
-    return 'Completed';
-  }
 
-  const start = new Date(
-    `${item.scheduled_date}T${item.start_time}`
-  );
+  // Subject helper
+  const getSubjectName = (item) => {
+    if (!item) return 'Subject';
+    const enrollment = getEnrollment(item);
+    const subject = enrollment?.subject;
 
-  const end = new Date(
-    `${item.scheduled_date}T${item.end_time}`
-  );
+    if (typeof subject === 'object' && subject !== null) {
+      return subject.name || 'Subject';
+    }
 
-  const now = new Date();
+    return (
+      subjects.find((s) => String(s.id) === String(subject))?.name ||
+      item.subject ||
+      'Subject'
+    );
+  };
 
-  if (
-    Number.isNaN(start.getTime()) ||
-    Number.isNaN(end.getTime())
-  ) {
-    return 'Scheduled';
-  }
+  // Helper to determine if the scheduled class time has ended (Requirement 2)
+  const isClassTimeEnded = (item) => {
+    if (!item || !item.scheduled_date || !item.end_time) return false;
+    const end = new Date(`${item.scheduled_date}T${item.end_time}`);
+    const now = new Date();
+    return !Number.isNaN(end.getTime()) && now >= end;
+  };
 
-  if (now >= start && now < end) return 'Live';
+  // Helper to find report for a class
+  const getReportForClass = (classItem) => {
+    if (!classItem) return null;
+    if (classItem.report) return classItem.report;
+    return classReports.find((r) => String(r.scheduled_class) === String(classItem.id));
+  };
 
-  if (now >= end) return 'Awaiting Completion';
+  // Function to determine the status of a class based on date, time, and report submission
+  const getClassStatus = (item) => {
+    if (item.status === 'completed') {
+      return 'Completed';
+    }
 
-  return 'Upcoming';
-};
+    const start = new Date(`${item.scheduled_date}T${item.start_time}`);
+    const end = new Date(`${item.scheduled_date}T${item.end_time}`);
+    const now = new Date();
 
-// Function to handle marking attendance for a class  
-  
-const handleMarkAttendance = async (item, status) => {
-  try {
-    const student = getStudentForClass(item);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return 'Scheduled';
+    }
 
-    if (!student) {
-      alert('Student details not found.');
+    if (now >= start && now < end) return 'Live';
+    if (now >= end) return 'Awaiting Report';
+
+    return 'Upcoming';
+  };
+
+
+
+  // Open the Submit Class Report Form Modal (Requirements 2, 3)
+  const handleOpenReportModal = (classItem) => {
+    // Check if report already exists for this session
+    const existing = getReportForClass(classItem);
+    if (existing) {
+      handleOpenViewReport(classItem);
       return;
     }
 
-    const existingAttendance = getAttendanceForClass(item);
+    setSelectedClassForReport(classItem);
+    setReportTopic('');
+    setReportPortionCovered('');
+    setReportError('');
+    setShowReportModal(true);
+  };
 
-    let response;
+  // Submit Class Report (Requirements 4, 5, 6)
+  const handleSubmitReport = async (e) => {
+    e.preventDefault();
+    if (!selectedClassForReport) return;
 
-    if (existingAttendance) {
-      response = await api.patch(
-        `attendance/${existingAttendance.id}/`,
-        { status }
-      );
-    } else {
-      response = await api.post('attendance/', {
-        scheduled_class: item.id,
-        student: student.id,
-        status: status,
-      });
+    const topicTrimmed = reportTopic.trim();
+    const portionTrimmed = reportPortionCovered.trim();
+
+    // Validate both fields before submission (Requirement 4 & 5)
+    if (!topicTrimmed) {
+      setReportError('Please enter what topic was taught.');
+      return;
+    }
+    if (!portionTrimmed) {
+      setReportError('Please enter the portion covered (page numbers, chapters, lessons).');
+      return;
     }
 
-    setAttendanceRecords((previousRecords) => {
-      if (existingAttendance) {
-        return previousRecords.map((record) =>
-          record.id === existingAttendance.id
-            ? response.data
-            : record
-        );
-      }
+    setIsSubmittingReport(true);
+    setReportError('');
 
-      return [...previousRecords, response.data];
-    });
+    try {
+      // Save report in Django backend (Requirement 5)
+      const response = await api.post('reports/', {
+        scheduled_class: selectedClassForReport.id,
+        topic: topicTrimmed,
+        portion_covered: portionTrimmed,
+      });
 
-    alert(`Attendance marked as ${status}!`);
+      // Update local report state
+      setClassReports((prev) => [response.data, ...prev]);
 
-  } catch (error) {
-    console.log('Attendance error:', error.response?.data);
-    alert('Unable to mark attendance. Please try again.');
-  }
-};
+      // Update session status to Completed ONLY after report is successfully saved (Requirement 6)
+      setScheduledClasses((prev) =>
+        prev.map((item) =>
+          String(item.id) === String(selectedClassForReport.id)
+            ? { ...item, status: 'completed', report: response.data }
+            : item
+        )
+      );
 
-// Function to handle marking a class as completed
-const handleCompleteClass = async (classId) => {
-  try {
-    await api.patch(`classes/${classId}/`, {
-      status: 'completed',
-    });
+      setShowReportModal(false);
+      setReportTopic('');
+      setReportPortionCovered('');
+      setSelectedClassForReport(null);
 
-    setScheduledClasses((previousClasses) =>
-      previousClasses.map((item) =>
-        String(item.id) === String(classId)
-          ? { ...item, status: 'completed' }
-          : item
-      )
-    );
+      notify.success('Class report submitted successfully! The session is now marked as Completed.');
+    } catch (err) {
+      console.error('Report submission error:', err.response?.data || err);
+      const errMsg =
+        err.response?.data?.detail ||
+        err.response?.data?.error ||
+        err.response?.data?.topic ||
+        'Unable to submit class report. Please try again.';
+      setReportError(Array.isArray(errMsg) ? errMsg[0] : errMsg);
+    } finally {
+      setIsSubmittingReport(false);
+    }
+  };
 
-    alert('Class marked as completed!');
-  } catch (error) {
-    console.log('Error updating class:', error.response?.data);
-    alert('Unable to update class. Please try again.');
-  }
-};
+  // Open View Report Modal (Requirement 7)
+  const handleOpenViewReport = (classItemOrReport) => {
+    if (!classItemOrReport) return;
+    // If it's a report directly
+    if (classItemOrReport.topic && classItemOrReport.portion_covered) {
+      setSelectedReportForView(classItemOrReport);
+      setShowViewReportModal(true);
+      return;
+    }
+    // If it's a class item, find its report
+    const report = getReportForClass(classItemOrReport);
+    if (report) {
+      setSelectedReportForView({
+        ...report,
+        studentName: getStudentForClass(classItemOrReport)?.name || report.student_name,
+        teacherName: teacherName,
+        subjectName: getSubjectName(classItemOrReport),
+        studentClass: getStudentForClass(classItemOrReport)?.student_class || report.student_class,
+        scheduledDate: classItemOrReport.scheduled_date || report.scheduled_date,
+        scheduledTime: `${classItemOrReport.start_time} – ${classItemOrReport.end_time}`,
+      });
+      setShowViewReportModal(true);
+    } else {
+      notify.error('No report found for this session.');
+    }
+  };
 
   const logout = () => {
     if (handleLogout) {
       handleLogout();
     }
-
     navigate('/login');
   };
 
@@ -223,9 +272,9 @@ const handleCompleteClass = async (classId) => {
     { name: 'Dashboard', icon: '▦' },
     { name: 'My Subjects', icon: '▧' },
     { name: 'Class Schedule', icon: '◷' },
+    { name: 'Session Reports', icon: '📝' },
     { name: 'Google Meet Links', icon: '↗' },
-    { name: 'Attendance', icon: '✓' },
-    { name: 'My Profile', icon: '◉' }
+    { name: 'My Profile', icon: '◉' },
   ];
 
   const renderEmpty = (message) => (
@@ -237,7 +286,7 @@ const handleCompleteClass = async (classId) => {
 
   return (
     <div className="teacher-layout">
-      {/* Sidebar */}
+      {/* Sidebar with Tutas LMS Branding (Requirement 1) */}
       <aside className="teacher-menu">
         <div className="teacher-logo">
           <div className="teacher-logo-icon">T</div>
@@ -254,9 +303,7 @@ const handleCompleteClass = async (classId) => {
             <li key={item.name}>
               <button
                 type="button"
-                className={
-                  activeMenu === item.name ? 'active' : ''
-                }
+                className={activeMenu === item.name ? 'active' : ''}
                 onClick={() => setActiveMenu(item.name)}
               >
                 <span className="teacher-nav-icon">{item.icon}</span>
@@ -287,7 +334,7 @@ const handleCompleteClass = async (classId) => {
         </div>
       </aside>
 
-      {/* Main area */}
+      {/* Main content */}
       <main className="teacher-content">
         <header className="teacher-topbar">
           <div>
@@ -306,7 +353,7 @@ const handleCompleteClass = async (classId) => {
           </div>
         </header>
 
-        {/* Dashboard overview */}
+        {/* Dashboard Overview */}
         {activeMenu === 'Dashboard' && (
           <section>
             <div className="teacher-welcome-banner">
@@ -314,15 +361,14 @@ const handleCompleteClass = async (classId) => {
                 <p>YOUR LEARNING SPACE</p>
                 <h2>Welcome back, {teacherName}!</h2>
                 <span>
-                  Manage your classes, subjects, and teaching schedule
-                  from one place.
+                  Manage your classes, subjects, reports, and teaching schedule
+                  from Tutas LMS.
                 </span>
               </div>
               <div className="teacher-welcome-symbol">✦</div>
             </div>
 
             <div className="teacher-stats">
-              
               <div className="teacher-stat-card">
                 <div className="teacher-stat-icon purple">▧</div>
                 <p>My Subjects</p>
@@ -338,7 +384,7 @@ const handleCompleteClass = async (classId) => {
 
             <div className="teacher-section-heading">
               <div>
-                <h2>Upcoming & Recent Classes</h2>
+                <h2>Upcoming &amp; Recent Classes</h2>
                 <p>Your assigned teaching schedule</p>
               </div>
               <button
@@ -350,28 +396,183 @@ const handleCompleteClass = async (classId) => {
               </button>
             </div>
 
-            {myClasses.length === 0 ? (
+            {isLoadingData || isLoadingTeacher ? (
+              renderEmpty('Loading your classes and schedule...')
+            ) : myClasses.length === 0 ? (
               renderEmpty('No classes assigned to you yet.')
             ) : (
               <div className="teacher-card-list">
-                {myClasses.slice(0, 3).map((item) => (
-                  <div className="teacher-class-card" key={item.id}>
-                    <div className="teacher-class-icon">▦</div>
-                    <div className="teacher-class-details">
-                      <h3>{getSubjectName(item)}</h3>
-                      
-                      <span>
-                        {item.scheduled_date || 'Date not set'} ·{' '}
-                        {item.start_time || 'Time not set'}
+                {myClasses.slice(0, 3).map((item) => {
+                  const status = getClassStatus(item);
+                  return (
+                    <div className="teacher-class-card" key={item.id}>
+                      <div className="teacher-class-icon">▦</div>
+                      <div className="teacher-class-details">
+                        <h3>{getSubjectName(item)}</h3>
+                        <span>
+                          {item.scheduled_date || 'Date not set'} ·{' '}
+                          {item.start_time || 'Time not set'}
+                        </span>
+                      </div>
+                      <span
+                        className={`teacher-status ${status
+                          .toLowerCase()
+                          .replace(/\s+/g, '-')}`}
+                      >
+                        {status}
                       </span>
                     </div>
-                    <span
-                      className={`teacher-status ${getClassStatus(item)
-                        .toLowerCase()
-                        .replace(/\s+/g, '-')}`}
-                    >
-                      {getClassStatus(item)}
-                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Class Schedule (New Session Completion Workflow - Requirements 2 & 6) */}
+        {activeMenu === 'Class Schedule' && (
+          <section className="teacher-section">
+            <div className="teacher-section-heading">
+              <div>
+                <h2>Class Schedule</h2>
+                <p>Submit class reports after sessions end to mark them as completed</p>
+              </div>
+            </div>
+
+            {myClasses.length === 0 ? (
+              renderEmpty('No classes scheduled for your account yet.')
+            ) : (
+              <div className="teacher-card-list">
+                {myClasses.map((item) => {
+                  const status = getClassStatus(item);
+                  const student = getStudentForClass(item);
+                  const ended = isClassTimeEnded(item);
+                  const isCompleted = item.status === 'completed';
+
+                  return (
+                    <div className="teacher-schedule-card" key={item.id}>
+                      <div className="teacher-schedule-heading">
+                        <div>
+                          <h3>{getSubjectName(item)}</h3>
+                          <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
+                            Student: <strong>{student?.name || 'Assigned Student'}</strong>{' '}
+                            {student?.student_class ? `(Class ${student.student_class})` : ''}
+                          </p>
+                        </div>
+                        <span
+                          className={`teacher-status ${status
+                            .toLowerCase()
+                            .replace(/\s+/g, '-')}`}
+                        >
+                          {status}
+                        </span>
+                      </div>
+
+                      <div className="teacher-schedule-info">
+                        <span>📅 {item.scheduled_date || 'Date not set'}</span>
+                        <span>
+                          ◷ {item.start_time || '--'} – {item.end_time || '--'}
+                        </span>
+                      </div>
+
+                      <div className="teacher-schedule-actions">
+                        {/* Live: Join Button */}
+                        {status === 'Live' && item.meet_link && (
+                          <button
+                            type="button"
+                            className="teacher-join-button"
+                            onClick={() =>
+                              window.open(item.meet_link, '_blank', 'noopener,noreferrer')
+                            }
+                          >
+                            Join Class →
+                          </button>
+                        )}
+
+                        {/* After class time ends: Submit Class Report button (Requirement 2) */}
+                        {!isCompleted && ended && (
+                          <button
+                            type="button"
+                            className="teacher-report-button"
+                            onClick={() => handleOpenReportModal(item)}
+                          >
+                            📝 Submit Class Report
+                          </button>
+                        )}
+
+                        {/* If completed: Completed label and View Report button (Requirements 6 & 7) */}
+                        {isCompleted && (
+                          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                            <span className="completed-label">✓ Completed</span>
+                            <button
+                              type="button"
+                              className="teacher-view-report-button"
+                              onClick={() => handleOpenViewReport(item)}
+                            >
+                              📄 View Class Report
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Session Reports Tab (Requirement 7: Teacher viewing submitted reports) */}
+        {activeMenu === 'Session Reports' && (
+          <section className="teacher-section">
+            <div className="teacher-section-heading">
+              <div>
+                <h2>Submitted Session Reports</h2>
+                <p>View all teaching reports and portion coverage records submitted by you</p>
+              </div>
+            </div>
+
+            {classReports.length === 0 ? (
+              renderEmpty('No session reports submitted yet. Submit reports after scheduled class times end.')
+            ) : (
+              <div className="tutas-reports-grid">
+                {classReports.map((report) => (
+                  <div className="tutas-report-card" key={report.id}>
+                    <div className="tutas-report-card-header">
+                      <div>
+                        <h4 className="tutas-report-subject">{report.subject_name || 'Subject'}</h4>
+                        <span style={{ fontSize: '11px', color: '#64748b' }}>
+                          Report #{report.id} · Class #{report.scheduled_class}
+                        </span>
+                      </div>
+                      <span className="tutas-report-badge">✓ Submitted</span>
+                    </div>
+
+                    <div className="tutas-report-detail-row">
+                      <span>
+                        Student: <strong>{report.student_name}</strong>
+                      </span>
+                      <span>{report.student_class ? `Class ${report.student_class}` : ''}</span>
+                    </div>
+
+                    <div className="tutas-report-detail-row">
+                      <span>📅 {report.scheduled_date}</span>
+                      <span>◷ {report.scheduled_time}</span>
+                    </div>
+
+                    <div className="tutas-report-body-box">
+                      <span className="tutas-readonly-label">Topic Taught:</span>
+                      <h5 className="tutas-report-topic-title">{report.topic}</h5>
+                    </div>
+
+                    <div className="tutas-report-body-box">
+                      <span className="tutas-readonly-label">Portion Covered:</span>
+                      <p className="tutas-report-portion-text">{report.portion_covered}</p>
+                    </div>
+
+                    <div style={{ fontSize: '11px', color: '#94a3b8', textAlign: 'right' }}>
+                      Submitted on {new Date(report.submitted_at).toLocaleDateString()}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -379,7 +580,6 @@ const handleCompleteClass = async (classId) => {
           </section>
         )}
 
-       
         {/* My Subjects */}
         {activeMenu === 'My Subjects' && (
           <section className="teacher-section">
@@ -400,172 +600,37 @@ const handleCompleteClass = async (classId) => {
                     <h3>{subject}</h3>
                     <p>Assigned teaching subject</p>
                     <button
-                    className='teacher-view-button'
-                      onClick={() => setSelectedSubject(subject)}>
-                        View students
+                      className="teacher-view-button"
+                      onClick={() => setSelectedSubject(subject)}
+                    >
+                      View students
                     </button>
                   </div>
                 ))}
-
               </div>
             )}
+
             {selectedSubject && (
-                <div className="teacher-student-list">
-                  <h3>
-                    {selectedSubject} Students (
-                    {students.filter((student) =>
-                      student.enrollments?.some((enrollment) =>
-                        String(enrollment.subject) ===
-                          String(subjects.find((sub) => sub.name === selectedSubject)?.id) &&
-                        String(enrollment.teacher) === String(teacher.id) &&
-                        enrollment.is_active
-                      )
-                    ).length}
-                    )
-                  </h3>
-
-                  {students
-                    .filter((student) =>
-                        student.enrollments?.some((enrollment) => {
-                          const selectedSubjectData = subjects.find(
-                            (item) => item.name === selectedSubject
-                          );
-
-                          return (
-                            String(enrollment.subject) === String(selectedSubjectData?.id) &&
-                            String(enrollment.teacher) === String(teacher.id) &&
-                            enrollment.is_active
-                          );
-                        })
-                      )
-                    .map((student) => {
-                  const enrollment = student.enrollments.find((item) =>
-                    String(item.subject) ===
-                      String(subjects.find((sub) => sub.name === selectedSubject)?.id) &&
-                    String(item.teacher) === String(teacher.id) &&
-                    item.is_active
-                  );
-
-                  const studentClasses = scheduledClasses.filter((item) => {
-                    const enrollmentId =
-                      typeof item.enrollment === 'object'
-                        ? item.enrollment.id
-                        : item.enrollment;
-
-                    return String(enrollmentId) === String(enrollment?.id);
-                  });
-
-                  const classIds = studentClasses.map((item) => String(item.id));
-
-                  const studentAttendance = attendanceRecords.filter((record) => {
-                    const classId =
-                      typeof record.scheduled_class === 'object'
-                        ? record.scheduled_class.id
-                        : record.scheduled_class;
-
-                    return (
-                      classIds.includes(String(classId)) &&
-                      String(record.student) === String(student.id)
-                    );
-                  });
-
-                  const presentCount = studentAttendance.filter(
-                    (record) => record.status === 'present'
-                  ).length;
-
-                  const absentCount = studentAttendance.filter(
-                    (record) => record.status === 'absent'
-                  ).length;
-
-                  return (
-                    <div key={student.id} className="teacher-info-card">
-                      <h4>{student.name}</h4>
-                      <p>Present: {presentCount} days</p>
-                      <p>Absent: {absentCount} days</p>
+              <div className="teacher-student-list">
+                <h3>{selectedSubject} Students</h3>
+                {students
+                  .filter((st) =>
+                    st.enrollments?.some((en) => {
+                      const subData = subjects.find((s) => s.name === selectedSubject);
+                      return (
+                        String(en.subject) === String(subData?.id) &&
+                        String(en.teacher) === String(teacher.id) &&
+                        en.is_active
+                      );
+                    })
+                  )
+                  .map((st) => (
+                    <div key={st.id} className="teacher-info-card">
+                      <h4>{st.name}</h4>
+                      <p>Class: {st.student_class || '—'}</p>
+                      <p>Email: {st.email || '—'}</p>
                     </div>
-                  );
-                })}
-                </div>
-              )}
-             </section>
-        )}
-
-        {/* Class Schedule */}
-        {activeMenu === 'Class Schedule' && (
-          <section className="teacher-section">
-            <div className="teacher-section-heading">
-              <div>
-                <h2>Class Schedule</h2>
-                <p>Check your classes and join when they are live</p>
-              </div>
-            </div>
-
-            {myClasses.length === 0 ? (
-              renderEmpty('No classes scheduled for your account yet.')
-            ) : (
-              <div className="teacher-card-list">
-                {myClasses.map((item) => {
-                  const status = getClassStatus(item);
-
-                  return (
-                    <div className="teacher-schedule-card" key={item.id}>
-                      <div className="teacher-schedule-heading">
-                        <div>
-                          <h3>{getSubjectName(item)}</h3>
-                                                </div>
-                        <span
-                          className={`teacher-status ${status
-                            .toLowerCase()
-                            .replace(/\s+/g, '-')}`}
-                        >
-                          {status}
-                        </span>
-                      </div>
-
-                      <div className="teacher-schedule-info">
-                        <span>📅 {item.scheduled_date || 'Date not set'}</span>
-                        <span>
-                          ◷ {item.start_time || '--'} – {item.end_time || '--'}
-                        </span>
-                      </div>
-
-                      <div className="teacher-schedule-actions">
-                  <button
-                    type="button"
-                    className="teacher-join-button"
-                    disabled={
-                      status !== 'Live' || !item.meet_link
-                    }
-                    onClick={() =>
-                      window.open(
-                        item.meet_link,
-                        '_blank',
-                        'noopener,noreferrer'
-                      )
-                    }
-                  >
-                    Join Class →
-                  </button>
-
-                  {status === 'Awaiting Completion' && (
-                    <button
-                      type="button"
-                      className="teacher-complete-button"
-                      onClick={() =>  handleCompleteClass(item.id)}
-                    >
-                      Mark as Completed
-                    </button>
-                  )}
-
-                  {status === 'Completed' && (
-                    <span className="completed-label">
-                      ✓ Completed
-                    </span>
-                  )}
-                </div>
-                    </div>
-                  );
-                })}
+                  ))}
               </div>
             )}
           </section>
@@ -590,7 +655,6 @@ const handleCompleteClass = async (classId) => {
                     <div className="teacher-class-icon">↗</div>
                     <div className="teacher-class-details">
                       <h3>{getSubjectName(item)}</h3>
-                      
                       <span>
                         {item.scheduled_date || 'Date not set'} ·{' '}
                         {item.start_time || 'Time not set'}
@@ -607,9 +671,7 @@ const handleCompleteClass = async (classId) => {
                         Open Meet ↗
                       </a>
                     ) : (
-                      <span className="teacher-no-link">
-                        No link added
-                      </span>
+                      <span className="teacher-no-link">No link added</span>
                     )}
                   </div>
                 ))}
@@ -618,79 +680,6 @@ const handleCompleteClass = async (classId) => {
           </section>
         )}
 
-        {/* Attendance */}
-          {activeMenu === 'Attendance' && (
-            <section className="teacher-section">
-              <div className="teacher-section-heading">
-                <div>
-                  <h2>Student Attendance</h2>
-                  <p>Mark attendance for your scheduled classes</p>
-                </div>
-              </div>
-
-              {myClasses.length === 0 ? (
-                renderEmpty('No classes available for attendance.')
-              ) : (
-                <div className="teacher-card-list">
-                  {myClasses.map((item) => {
-                    const student = getStudentForClass(item);
-                    const attendance = getAttendanceForClass(item);
-
-                    return (
-                      <div className="teacher-schedule-card" key={item.id}>
-                        <div className="teacher-schedule-heading">
-                          <div>
-                            <h3>{getSubjectName(item)}</h3>
-                            <p>
-                              Student: {student?.name || 'Student not found'}
-                            </p>
-                          </div>
-
-                          <span>
-                            {attendance
-                              ? attendance.status.toUpperCase()
-                              : 'Not Marked'}
-                          </span>
-                        </div>
-
-                        <div className="teacher-schedule-info">
-                          <span>📅 {item.scheduled_date}</span>
-                          <span>
-                            ◷ {item.start_time} – {item.end_time}
-                          </span>
-                        </div>
-
-                        <div className="teacher-schedule-actions">
-                          <button
-                            type="button"
-                            className="teacher-join-button"
-                            disabled={!student}
-                            onClick={() =>
-                              handleMarkAttendance(item, 'present')
-                            }
-                          >
-                            Present
-                          </button>
-
-                          <button
-                            type="button"
-                            className="teacher-absent-button"
-                            style={{ marginLeft: '10px' }}
-                            disabled={!student}
-                            onClick={() =>
-                              handleMarkAttendance(item, 'absent')
-                            }
-                          >
-                            Absent
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          )}
 
         {/* My Profile */}
         {activeMenu === 'My Profile' && (
@@ -728,19 +717,6 @@ const handleCompleteClass = async (classId) => {
               </div>
             </div>
 
-            <div className="teacher-profile-panel">
-              <h3>My Subjects</h3>
-              {teacherSubjects.length === 0 ? (
-                <p>No subjects assigned yet.</p>
-              ) : (
-                <div className="teacher-subject-tags">
-                  {teacherSubjects.map((subject, index) => (
-                    <span key={index}>{subject}</span>
-                  ))}
-                </div>
-              )}
-            </div>
-
             <button
               type="button"
               className="teacher-profile-logout"
@@ -751,6 +727,253 @@ const handleCompleteClass = async (classId) => {
           </section>
         )}
       </main>
+
+      {/* =====================================================================
+          SUBMIT CLASS REPORT MODAL (Requirements 2, 3, 4, 5)
+          ===================================================================== */}
+      {showReportModal && selectedClassForReport && (
+        <div
+          className="tutas-report-modal-overlay"
+          onClick={(e) => {
+            if (e.target.classList.contains('tutas-report-modal-overlay')) {
+              setShowReportModal(false);
+            }
+          }}
+        >
+          <div className="tutas-report-modal-card">
+            <div className="tutas-report-modal-header">
+              <div>
+                <h3>Submit Class Report</h3>
+                <p>Complete session by recording teaching coverage</p>
+              </div>
+              <button
+                type="button"
+                className="tutas-report-close-btn"
+                onClick={() => setShowReportModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitReport}>
+              <div className="tutas-report-modal-body">
+                {/* Read-Only Session Details (Requirement 3) */}
+                <div className="tutas-readonly-details-card">
+                  <div className="tutas-readonly-details-title">
+                    <span>📌 Session Details (Read-Only)</span>
+                  </div>
+                  <div className="tutas-readonly-details-grid">
+                    <div className="tutas-readonly-item">
+                      <span className="tutas-readonly-label">Student Name:</span>
+                      <span className="tutas-readonly-value">
+                        {getStudentForClass(selectedClassForReport)?.name || 'Student'}
+                      </span>
+                    </div>
+
+                    <div className="tutas-readonly-item">
+                      <span className="tutas-readonly-label">Teacher Name:</span>
+                      <span className="tutas-readonly-value">{teacherName}</span>
+                    </div>
+
+                    <div className="tutas-readonly-item">
+                      <span className="tutas-readonly-label">Subject:</span>
+                      <span className="tutas-readonly-value">
+                        {getSubjectName(selectedClassForReport)}
+                      </span>
+                    </div>
+
+                    <div className="tutas-readonly-item">
+                      <span className="tutas-readonly-label">Class / Grade:</span>
+                      <span className="tutas-readonly-value">
+                        {getStudentForClass(selectedClassForReport)?.student_class ||
+                          getStudentForClass(selectedClassForReport)?.class ||
+                          'Class 10'}
+                      </span>
+                    </div>
+
+                    <div className="tutas-readonly-item">
+                      <span className="tutas-readonly-label">Session Date:</span>
+                      <span className="tutas-readonly-value">
+                        {selectedClassForReport.scheduled_date}
+                      </span>
+                    </div>
+
+                    <div className="tutas-readonly-item">
+                      <span className="tutas-readonly-label">Scheduled Time:</span>
+                      <span className="tutas-readonly-value">
+                        {selectedClassForReport.start_time} – {selectedClassForReport.end_time}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Only the Two Editable Fields (Requirement 4) */}
+                {/* 1. Topic */}
+                <div className="tutas-report-field">
+                  <label className="tutas-report-label">
+                    Topic Taught <span className="tutas-report-required">*</span>
+                  </label>
+                  <p className="tutas-report-hint">
+                    What topic was taught during the session?
+                  </p>
+                  <input
+                    type="text"
+                    className="tutas-report-input"
+                    placeholder="e.g. Quadratic Equations - Formula Method"
+                    value={reportTopic}
+                    onChange={(e) => setReportTopic(e.target.value)}
+                    required
+                  />
+                </div>
+
+                {/* 2. Portion Covered */}
+                <div className="tutas-report-field">
+                  <label className="tutas-report-label">
+                    Portion Covered <span className="tutas-report-required">*</span>
+                  </label>
+                  <p className="tutas-report-hint">
+                    What portion was completed? (page numbers, chapters, lessons, or details)
+                  </p>
+                  <textarea
+                    className="tutas-report-textarea"
+                    placeholder="e.g. Chapter 4: Completed Exercise 4.2 (Q1 to Q8), explained textbook examples on pages 78-81."
+                    value={reportPortionCovered}
+                    onChange={(e) => setReportPortionCovered(e.target.value)}
+                    required
+                  />
+                </div>
+
+                {reportError && (
+                  <div style={{ color: '#dc2626', fontSize: '13px', fontWeight: 600 }}>
+                    ⚠️ {reportError}
+                  </div>
+                )}
+              </div>
+
+              <div className="tutas-report-modal-footer">
+                <button
+                  type="button"
+                  className="tutas-report-btn-cancel"
+                  onClick={() => setShowReportModal(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="tutas-report-btn-submit"
+                  disabled={isSubmittingReport}
+                >
+                  {isSubmittingReport ? 'Submitting...' : 'Submit Report & Complete Class'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          VIEW CLASS REPORT MODAL (Requirement 7)
+          ===================================================================== */}
+      {showViewReportModal && selectedReportForView && (
+        <div
+          className="tutas-report-modal-overlay"
+          onClick={(e) => {
+            if (e.target.classList.contains('tutas-report-modal-overlay')) {
+              setShowViewReportModal(false);
+            }
+          }}
+        >
+          <div className="tutas-report-modal-card">
+            <div className="tutas-report-modal-header">
+              <div>
+                <h3>Class Report Details</h3>
+                <p>Verified teaching report permanently saved</p>
+              </div>
+              <button
+                type="button"
+                className="tutas-report-close-btn"
+                onClick={() => setShowViewReportModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="tutas-report-modal-body">
+              <div className="tutas-readonly-details-card">
+                <div className="tutas-readonly-details-grid">
+                  <div className="tutas-readonly-item">
+                    <span className="tutas-readonly-label">Student:</span>
+                    <span className="tutas-readonly-value">
+                      {selectedReportForView.studentName || selectedReportForView.student_name}
+                    </span>
+                  </div>
+
+                  <div className="tutas-readonly-item">
+                    <span className="tutas-readonly-label">Teacher:</span>
+                    <span className="tutas-readonly-value">
+                      {selectedReportForView.teacherName || selectedReportForView.teacher_name}
+                    </span>
+                  </div>
+
+                  <div className="tutas-readonly-item">
+                    <span className="tutas-readonly-label">Subject:</span>
+                    <span className="tutas-readonly-value">
+                      {selectedReportForView.subjectName || selectedReportForView.subject_name}
+                    </span>
+                  </div>
+
+                  <div className="tutas-readonly-item">
+                    <span className="tutas-readonly-label">Class / Grade:</span>
+                    <span className="tutas-readonly-value">
+                      {selectedReportForView.studentClass || selectedReportForView.student_class || 'Class 10'}
+                    </span>
+                  </div>
+
+                  <div className="tutas-readonly-item">
+                    <span className="tutas-readonly-label">Session Date:</span>
+                    <span className="tutas-readonly-value">
+                      {selectedReportForView.scheduledDate || selectedReportForView.scheduled_date}
+                    </span>
+                  </div>
+
+                  <div className="tutas-readonly-item">
+                    <span className="tutas-readonly-label">Scheduled Time:</span>
+                    <span className="tutas-readonly-value">
+                      {selectedReportForView.scheduledTime || selectedReportForView.scheduled_time}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="tutas-report-body-box">
+                <span className="tutas-readonly-label">Topic Taught:</span>
+                <h4 className="tutas-report-topic-title">{selectedReportForView.topic}</h4>
+              </div>
+
+              <div className="tutas-report-body-box">
+                <span className="tutas-readonly-label">Portion Covered:</span>
+                <p className="tutas-report-portion-text">{selectedReportForView.portion_covered}</p>
+              </div>
+
+              {selectedReportForView.submitted_at && (
+                <div style={{ fontSize: '11px', color: '#94a3b8', textAlign: 'right' }}>
+                  Submitted: {new Date(selectedReportForView.submitted_at).toLocaleString()}
+                </div>
+              )}
+            </div>
+
+            <div className="tutas-report-modal-footer">
+              <button
+                type="button"
+                className="tutas-report-btn-cancel"
+                onClick={() => setShowViewReportModal(false)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

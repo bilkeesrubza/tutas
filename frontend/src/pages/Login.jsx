@@ -2,6 +2,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
+const ROLE_ROUTES = {
+  admin: '/admin-dashboard',
+  teacher: '/teacher-dashboard',
+  student: '/student-dashboard',
+};
+
 function Login({ setCurrentUser }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -10,13 +16,11 @@ function Login({ setCurrentUser }) {
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
-    alert("login function")
     e.preventDefault();
     setError('');
 
     try {
       const response = await axios.post(
-
         'https://tutas.onrender.com/api/accounts/login/',
         {
           email: email,
@@ -25,9 +29,13 @@ function Login({ setCurrentUser }) {
       );
 
       const user = response.data;
-      alert(
-        JSON.stringify(response.data)
-      )
+      const targetRoute = ROLE_ROUTES[user?.role];
+
+      if (!targetRoute) {
+        setError('Your account role is missing or invalid. Please contact an administrator.');
+        return;
+      }
+
       const userObj = {
         id: user.user_id,
         email: user.email,
@@ -40,7 +48,7 @@ function Login({ setCurrentUser }) {
 
       setCurrentUser(userObj);
 
-      navigate(`/${user.role}-dashboard`);
+      navigate(targetRoute);
 
       return;
 
@@ -48,14 +56,13 @@ function Login({ setCurrentUser }) {
       console.log(error.response?.data);
 
       if (error.response) {
-        setError('Invalid email or password.');
+        setError(
+          error.response.data?.detail || 'Invalid email or password.'
+        );
       } else {
         setError('Unable to connect to the server. Please try again.');
       }
     }
-
-
-
   };
 
   return (

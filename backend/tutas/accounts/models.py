@@ -1,6 +1,20 @@
 from django.db import models
+from django.contrib.auth.models import AbstractUser, UserManager
 
-from django.contrib.auth.models import AbstractUser
+
+class CustomUserManager(UserManager):
+    def create_user(self, username, email=None, password=None, **extra_fields):
+        if not extra_fields.get('role') and (
+            extra_fields.get('is_superuser') or extra_fields.get('is_staff')
+        ):
+            extra_fields['role'] = 'admin'
+        return super().create_user(username, email=email, password=password, **extra_fields)
+
+    def create_superuser(self, username, email=None, password=None, **extra_fields):
+        if not extra_fields.get('role'):
+            extra_fields['role'] = 'admin'
+        return super().create_superuser(username, email=email, password=password, **extra_fields)
+
 
 class User(AbstractUser):
     ROLE_CHOICES = (
@@ -9,6 +23,13 @@ class User(AbstractUser):
         ('student', 'Student'),
     )
     role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+
+    objects = CustomUserManager()
+
+    def save(self, *args, **kwargs):
+        if not self.role and (self.is_superuser or self.is_staff):
+            self.role = 'admin'
+        super().save(*args, **kwargs)
 
 
 class ChatMessage(models.Model):

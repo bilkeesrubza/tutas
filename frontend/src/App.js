@@ -13,6 +13,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import TeacherDashboard from './pages/TeacherDashboard';
 import StudentDashboard from './pages/StudentDashboard';
 import StudentProfile from './pages/StudentProfile';
+import { FeedbackProvider, useFeedback } from './components/FeedbackProvider';
 import api from './api';
 
 
@@ -30,66 +31,122 @@ function Home() {
     </div>
   );
 }
-function App() {
+function AppContent() {
+  const { notify } = useFeedback();
   const [scheduledClasses, setScheduledClasses] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [students, setStudents] = useState([]);
   const [subjects, setSubjects] = useState([]);
-  const [currentUser, setCurrentUser] = useState(null);
+  const [isLoadingData, setIsLoadingData] = useState(false);
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('currentUser');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
-  if(!currentUser) return;
-  const fetchData = async () => {
-    try {
-      const [
-        studentsResponse,
-        teachersResponse,
-        subjectsResponse,
-        enrollmentsResponse,
-        classesResponse
-      ] = await Promise.all([
-        api.get('students/'),
-        api.get('teachers/'),
-        api.get('subjects/'),
-        api.get('enrollments/'),
-        api.get('classes/')
-      ]);
-
-      const updatedStudents = studentsResponse.data.map((student) => ({
-        ...student,
-        enrollments: enrollmentsResponse.data
-          .filter(
-            (enrollment) =>
-              String(enrollment.student) === String(student.id)
-          )
-          .map((enrollment) => ({
-            ...enrollment,
-            enrollmentId: enrollment.id,
-            sessionCount: enrollment.total_sessions,
-            scheduledClasses: classesResponse.data.filter(
-              (item) => item.enrollment === enrollment.id
-            ),
-          })),
-      }));
-
-      setStudents(updatedStudents);
-      setTeachers(teachersResponse.data);
-      setSubjects(subjectsResponse.data);
-      setScheduledClasses(classesResponse.data);
-
-    } catch (error) {
-      console.log('Error fetching data:', error.response?.data || error);
+    const token = localStorage.getItem('token');
+    if (!currentUser && token) {
+      api
+        .get('accounts/me/')
+        .then((res) => {
+          const userObj = {
+            id: res.data.user_id,
+            email: res.data.email,
+            role: res.data.role,
+            name: res.data.name,
+            token,
+          };
+          localStorage.setItem('currentUser', JSON.stringify(userObj));
+          setCurrentUser(userObj);
+        })
+        .catch(() => {
+          localStorage.removeItem('token');
+          localStorage.removeItem('currentUser');
+        });
     }
-  };
+  }, [currentUser]);
 
-  fetchData();
-}, [currentUser]);
+  useEffect(() => {
+    if (!currentUser) return;
+    let cancelled = false;
 
-//-------
+    const fetchData = async () => {
+      setIsLoadingData(true);
+      try {
+        const [
+          studentsRes,
+          teachersRes,
+          subjectsRes,
+          enrollmentsRes,
+          classesRes,
+        ] = await Promise.allSettled([
+          api.get('students/'),
+          api.get('teachers/'),
+          api.get('subjects/'),
+          api.get('enrollments/'),
+          api.get('classes/'),
+        ]);
 
+        if (cancelled) return;
+
+        const studentsList =
+          studentsRes.status === 'fulfilled' ? studentsRes.value.data : [];
+        const teachersList =
+          teachersRes.status === 'fulfilled' ? teachersRes.value.data : [];
+        const subjectsList =
+          subjectsRes.status === 'fulfilled' ? subjectsRes.value.data : [];
+        const enrollmentsList =
+          enrollmentsRes.status === 'fulfilled' ? enrollmentsRes.value.data : [];
+        const classesList =
+          classesRes.status === 'fulfilled' ? classesRes.value.data : [];
+
+        const updatedStudents = studentsList.map((student) => ({
+          ...student,
+          enrollments: enrollmentsList
+            .filter(
+              (enrollment) =>
+                String(enrollment.student) === String(student.id)
+            )
+            .map((enrollment) => ({
+              ...enrollment,
+              enrollmentId: enrollment.id,
+              sessionCount: enrollment.total_sessions,
+              attendedSessions: enrollment.completed_sessions_count || 0,
+              scheduledClasses: classesList.filter(
+                (item) => item.enrollment === enrollment.id
+              ),
+            })),
+        }));
+
+        setStudents(updatedStudents);
+        setTeachers(teachersList);
+        setSubjects(subjectsList);
+        setScheduledClasses(classesList);
+      } catch (error) {
+        console.log('Error fetching data:', error.response?.data || error);
+      } finally {
+        if (!cancelled) setIsLoadingData(false);
+      }
+    };
+
+    fetchData();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser]);
 
   const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('currentUser');
     setCurrentUser(null);
+    setStudents([]);
+    setTeachers([]);
+    setSubjects([]);
+    setScheduledClasses([]);
   };
   
   // Function to handle adding a new session (enrollment and scheduled classes)
@@ -197,11 +254,11 @@ function App() {
       ...savedClasses,
     ]);
 
-    alert('Enrollment and scheduled classes saved successfully!');
+    notify.success('Enrollment and scheduled classes saved successfully!');
 
   } catch (error) {
     console.log('Scheduling error:', error.response?.data || error);
-    alert('Unable to save enrollment or scheduled classes.');
+    notify.error('Unable to save enrollment or scheduled classes.');
   }
 };
   return (
@@ -252,10 +309,12 @@ function App() {
           element={
             <StudentProfile
               students={students}
+              setStudents={setStudents}
               teachers={teachers}
               subjects={subjects}
               onAddSession={handleAddSession}
               scheduledClasses={scheduledClasses}
+              setScheduledClasses={setScheduledClasses}
             />
           }
         />
@@ -270,6 +329,7 @@ function App() {
               handleLogout={handleLogout}
               subjects={subjects}
               students={students}
+              isLoadingData={isLoadingData}
             />
           }
         />
@@ -283,6 +343,7 @@ function App() {
               currentUser={currentUser}
               handleLogout={handleLogout}
               subjects={subjects}
+              isLoadingData={isLoadingData}
             />
           }
         />
@@ -290,4 +351,13 @@ function App() {
     </BrowserRouter>
   );
 }
+
+function App() {
+  return (
+    <FeedbackProvider>
+      <AppContent />
+    </FeedbackProvider>
+  );
+}
+
 export default App;

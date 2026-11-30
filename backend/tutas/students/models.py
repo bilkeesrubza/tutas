@@ -28,6 +28,12 @@ class Student(models.Model):
 
     address = models.TextField()
 
+    def save(self, *args, **kwargs):
+        if self.user_id and not self.user.role:
+            self.user.role = 'student'
+            self.user.save(update_fields=['role'])
+        super().save(*args, **kwargs)
+
     def __str__(self):
 
         return self.user.get_full_name() or self.user.username
