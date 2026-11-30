@@ -13,119 +13,119 @@ function Login({ setCurrentUser }) {
     e.preventDefault();
     setError('');
 
-  try {
-    const response = await axios.post(
-    'http://127.0.0.1:8000/api/accounts/login/',
-    {
-      email: email,
-      password: password
+    try {
+      const response = await axios.post(
+        'https://tutas.onrender.com/api/accounts/login/',
+        formData
+      );
+
+      const user = response.data;
+
+      const userObj = {
+        id: user.user_id,
+        email: user.email,
+        role: user.role,
+        token: user.token
+      };
+
+      localStorage.setItem('token', user.token);
+      localStorage.setItem('currentUser', JSON.stringify(userObj));
+
+      setCurrentUser(userObj);
+
+      navigate(`/${user.role}-dashboard`);
+
+      return;
+
+    } catch (error) {
+      console.log(error.response?.data);
+
+      if (error.response) {
+        setError('Invalid email or password.');
+      } else {
+        setError('Unable to connect to the server. Please try again.');
+      }
     }
-  );
 
-  const user = response.data;
 
-localStorage.setItem('token', user.token);
-
-setCurrentUser({
-  id: user.user_id,
-  email: user.email,
-  role: user.role,
-  token: user.token
-});
-
-navigate(`/${user.role}-dashboard`);
-
-return;
-
-} catch (error) {
-  console.log(error.response?.data);
-
-  if (error.response) {
-    setError('Invalid email or password.');
-  } else {
-    setError('Unable to connect to the server. Please try again.');
-  }
-}
-
-    
 
   };
-return (
-  <div className="login-page">
-    {/* Left side - App information */}
-    <div className="login-welcome">
-      <div className="login-brand">
-        <div className="login-brand-icon">T</div>
-        <span>Tutas LMS</span>
-      </div>
-
-      <p className="login-label">LEARNING MANAGEMENT SYSTEM</p>
-
-      <h1>
-        Learn Today.
-        <br />
-        Lead Tomorrow.
-      </h1>
-
-      <p className="login-description">
-        Welcome to Tutas LMS. Your learning journey starts here.
-        Connect with teachers, explore your courses, and manage
-        your classes in one place.
-      </p>
-
-      <div className="login-features">
-        <p>✓ Easy access to your classes</p>
-        <p>✓ Connect with your teachers</p>
-        <p>✓ Track your learning journey</p>
-      </div>
-    </div>
-
-    {/* Right side - Login form */}
-    <div className="login-card">
-      <h2>Welcome Back!</h2>
-      <p className="login-subtitle">
-        Please enter your details to sign in.
-      </p>
-
-      <form onSubmit={handleLogin}>
-        <div className="login-field">
-          <label htmlFor="login-email">Email Address</label>
-          <input
-            id="login-email"
-            type="email"
-            placeholder="Enter your email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+  return (
+    <div className="login-page">
+      {/* Left side - App information */}
+      <div className="login-welcome">
+        <div className="login-brand">
+          <div className="login-brand-icon">T</div>
+          <span>Tutas LMS</span>
         </div>
 
-        <div className="login-field">
-          <label htmlFor="login-password">Password</label>
-          <input
-            id="login-password"
-            type="password"
-            placeholder="Enter your password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+        <p className="login-label">LEARNING MANAGEMENT SYSTEM</p>
+
+        <h1>
+          Learn Today.
+          <br />
+          Lead Tomorrow.
+        </h1>
+
+        <p className="login-description">
+          Welcome to Tutas LMS. Your learning journey starts here.
+          Connect with teachers, explore your courses, and manage
+          your classes in one place.
+        </p>
+
+        <div className="login-features">
+          <p>✓ Easy access to your classes</p>
+          <p>✓ Connect with your teachers</p>
+          <p>✓ Track your learning journey</p>
         </div>
+      </div>
 
-        
+      {/* Right side - Login form */}
+      <div className="login-card">
+        <h2>Welcome Back!</h2>
+        <p className="login-subtitle">
+          Please enter your details to sign in.
+        </p>
 
-        {error && <p className="login-error">{error}</p>}
+        <form onSubmit={handleLogin}>
+          <div className="login-field">
+            <label htmlFor="login-email">Email Address</label>
+            <input
+              id="login-email"
+              type="email"
+              placeholder="Enter your email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
 
-        <button type="submit">Sign In</button>
-      </form>
+          <div className="login-field">
+            <label htmlFor="login-password">Password</label>
+            <input
+              id="login-password"
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
 
-      <p className="login-footer">
-        Tutas LMS · Your learning, your future.
-      </p>
+
+
+          {error && <p className="login-error">{error}</p>}
+
+          <button type="submit">Sign In</button>
+        </form>
+
+        <p className="login-footer">
+          Tutas LMS · Your learning, your future.
+        </p>
+      </div>
     </div>
-  </div>
-);
- 
+  );
+
 }
 
 export default Login;
