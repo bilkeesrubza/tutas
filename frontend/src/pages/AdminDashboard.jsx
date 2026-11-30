@@ -41,7 +41,6 @@ function AdminDashboard({
   const [reqTeacherId, setReqTeacherId] = useState('');
   const [reqSubjectName, setReqSubjectName] = useState('');
   const [reqSessionCount, setReqSessionCount] = useState('4');
-  const [reqDays, setReqDays] = useState(['Monday', 'Wednesday', 'Friday']);
   const [reqStartDate, setReqStartDate] = useState('');
   const [reqStartTime, setReqStartTime] = useState('11:30');
   const [reqEndTime, setReqEndTime] = useState('12:30');
