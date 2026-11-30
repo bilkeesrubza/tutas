@@ -10,11 +10,13 @@ function Login({ setCurrentUser }) {
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
+    alert("login function")
     e.preventDefault();
     setError('');
 
     try {
       const response = await axios.post(
+
         'https://tutas.onrender.com/api/accounts/login/',
         {
           email: email,
@@ -23,7 +25,9 @@ function Login({ setCurrentUser }) {
       );
 
       const user = response.data;
-
+      alert(
+        JSON.stringify(response.data)
+      )
       const userObj = {
         id: user.user_id,
         email: user.email,
@@ -53,6 +57,7 @@ function Login({ setCurrentUser }) {
 
 
   };
+
   return (
     <div className="login-page">
       {/* Left side - App information */}
