@@ -16,7 +16,10 @@ function Login({ setCurrentUser }) {
     try {
       const response = await axios.post(
         'https://tutas.onrender.com/api/accounts/login/',
-        formData
+        {
+          email: email,
+          password: password
+        }
       );
 
       const user = response.data;
