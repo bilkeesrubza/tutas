@@ -1560,6 +1560,42 @@ select {
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
+.login-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.login-password-wrap input {
+  padding-right: 44px;
+}
+
+.login-card form .login-password-wrap .login-password-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.login-card form .login-password-wrap .login-password-toggle:hover {
+  color: #1e293b;
+  background: transparent;
+}
+
 /* Sign-in button */
 .login-card form button {
   width: 100%;
