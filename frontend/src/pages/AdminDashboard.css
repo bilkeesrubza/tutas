@@ -1188,17 +1188,68 @@
   }
 }
 
+/* Mobile Menu Button & Backdrop (hidden on desktop) */
+.alb-mobile-menu-btn,
+.alb-mobile-only,
+.alb-mobile-backdrop {
+  display: none;
+}
+
 @media (max-width: 800px) {
+  .alb-desktop-only {
+    display: none !important;
+  }
+  .alb-mobile-only {
+    display: inline-flex !important;
+  }
+  .alb-mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--alb-card-border, #eee7f5);
+    background: #ffffff;
+    color: var(--alb-primary, #79288a);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .alb-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 10, 25, 0.48);
+    backdrop-filter: blur(2px);
+    z-index: 1000;
+  }
   .alb-sidebar {
     position: fixed;
-    left: -260px;
+    top: 0;
+    bottom: 0;
+    left: -270px;
+    width: 255px !important;
+    z-index: 1001;
     transition: left 0.25s ease;
+    box-shadow: 6px 0 24px rgba(24, 10, 40, 0.16);
   }
   .alb-sidebar.mobile-open {
     left: 0;
   }
   .alb-main {
-    padding: 16px;
+    padding: 14px;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .alb-section-card {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .alb-table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .alb-sessions-grid {
     grid-template-columns: 1fr;
@@ -1208,6 +1259,11 @@
   }
   .alb-topbar {
     flex-wrap: wrap;
+    gap: 10px;
+  }
+  .alb-topbar-actions {
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .alb-search-wrap {
     order: 3;

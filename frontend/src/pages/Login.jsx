@@ -28,6 +28,8 @@ function Login({ setCurrentUser }) {
         }
       );
 
+
+
       const user = response.data;
       const targetRoute = ROLE_ROUTES[user?.role];
 

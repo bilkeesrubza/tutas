@@ -19,9 +19,10 @@ function AdminDashboard({
   const navigate = useNavigate();
   const { notify, confirm } = useFeedback();
 
-  // Active Sidebar Menu: Default to 'Sessions' to match reference image
-  const [activeMenu, setActiveMenu] = useState('Sessions');
+  // Active Sidebar Menu: Default to 'Home' (Main Dashboard)
+  const [activeMenu, setActiveMenu] = useState('Home');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSessionTab, setActiveSessionTab] = useState('Active');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
   const [searchQuery, setSearchQuery] = useState('');
@@ -208,6 +209,11 @@ function AdminDashboard({
     (sum, c) => sum + (c.unread_count || 0),
     0
   );
+
+  const handleSelectMenu = (menuName) => {
+    setActiveMenu(menuName);
+    setMobileMenuOpen(false);
+  };
 
   // Logout handler
   const handleLogout = () => {
@@ -886,14 +892,27 @@ function AdminDashboard({
   // -------------------------------------------------------------------------
   return (
     <div className="alb-layout">
+      {/* Mobile Drawer Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="alb-mobile-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       {/* =====================================================================
           1. LEFT SIDEBAR (Albedo Theme)
           ===================================================================== */}
-      <aside className={`alb-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+      <aside
+        className={`alb-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${
+          mobileMenuOpen ? 'mobile-open' : ''
+        }`}
+      >
         {/* Logo & Collapse Button */}
         <div className="alb-sidebar-header">
           {!sidebarCollapsed && (
-            <div className="alb-logo-wrap" onClick={() => setActiveMenu('Sessions')}>
+            <div className="alb-logo-wrap" onClick={() => handleSelectMenu('Home')}>
               <div className="alb-logo-title">
                 Tutas <span>LMS</span>
               </div>
@@ -902,7 +921,7 @@ function AdminDashboard({
           )}
           <button
             type="button"
-            className="alb-sidebar-toggle"
+            className="alb-sidebar-toggle alb-desktop-only"
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
             title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
           >
@@ -910,6 +929,15 @@ function AdminDashboard({
               <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
               <line x1="9" y1="3" x2="9" y2="21" />
             </svg>
+          </button>
+          <button
+            type="button"
+            className="alb-sidebar-toggle alb-mobile-only"
+            onClick={() => setMobileMenuOpen(false)}
+            title="Close Menu"
+            aria-label="Close navigation menu"
+          >
+            ✕
           </button>
         </div>
 
@@ -924,7 +952,7 @@ function AdminDashboard({
             <button
               type="button"
               className={`alb-nav-btn ${activeMenu === 'Home' ? 'active' : ''}`}
-              onClick={() => setActiveMenu('Home')}
+              onClick={() => handleSelectMenu('Home')}
             >
               <span className="alb-nav-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -943,7 +971,7 @@ function AdminDashboard({
             <button
               type="button"
               className={`alb-nav-btn ${activeMenu === 'Sessions' ? 'active' : ''}`}
-              onClick={() => setActiveMenu('Sessions')}
+              onClick={() => handleSelectMenu('Sessions')}
             >
               <span className="alb-nav-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -965,7 +993,7 @@ function AdminDashboard({
             <button
               type="button"
               className={`alb-nav-btn ${activeMenu === 'Chat' ? 'active' : ''}`}
-              onClick={() => setActiveMenu('Chat')}
+              onClick={() => handleSelectMenu('Chat')}
             >
               <span className="alb-nav-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -988,7 +1016,7 @@ function AdminDashboard({
             <button
               type="button"
               className={`alb-nav-btn ${activeMenu === 'Users' ? 'active' : ''}`}
-              onClick={() => setActiveMenu('Users')}
+              onClick={() => handleSelectMenu('Users')}
             >
               <span className="alb-nav-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -1012,7 +1040,7 @@ function AdminDashboard({
             <button
               type="button"
               className={`alb-nav-btn ${activeMenu === 'Batches' ? 'active' : ''}`}
-              onClick={() => setActiveMenu('Batches')}
+              onClick={() => handleSelectMenu('Batches')}
             >
               <span className="alb-nav-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -1030,7 +1058,7 @@ function AdminDashboard({
             <button
               type="button"
               className={`alb-nav-btn ${activeMenu === 'Journals' ? 'active' : ''}`}
-              onClick={() => setActiveMenu('Journals')}
+              onClick={() => handleSelectMenu('Journals')}
             >
               <span className="alb-nav-icon">
                 <span style={{ fontWeight: 800, fontSize: '15px' }}>₹</span>
@@ -1044,7 +1072,7 @@ function AdminDashboard({
             <button
               type="button"
               className={`alb-nav-btn ${activeMenu === 'Wallet' ? 'active' : ''}`}
-              onClick={() => setActiveMenu('Wallet')}
+              onClick={() => handleSelectMenu('Wallet')}
             >
               <span className="alb-nav-icon">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -1093,9 +1121,22 @@ function AdminDashboard({
           <div className="alb-topbar-left">
             <button
               type="button"
+              className="alb-mobile-menu-btn"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              title="Menu"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            <button
+              type="button"
               className="alb-back-btn"
               onClick={() => {
-                if (activeMenu !== 'Sessions') setActiveMenu('Sessions');
+                if (activeMenu !== 'Home') setActiveMenu('Home');
                 else navigate(-1);
               }}
               title="Back"
@@ -1132,8 +1173,8 @@ function AdminDashboard({
               className="alb-request-btn"
               onClick={() => {
                 if (students.length > 0) setReqStudentId(String(students[0].id));
-                if (teachers.length > 0) setReqTeacherId(String(teachers[0].id));
-                if (subjects.length > 0) setReqSubjectName(subjects[0].name);
+                setReqTeacherId('');
+                setReqSubjectName('');
                 setReqStartDate(new Date().toISOString().slice(0, 10));
                 setRequestModalOpen(true);
               }}
@@ -1213,7 +1254,7 @@ function AdminDashboard({
             {/* User Avatar */}
             <div
               className="alb-user-avatar"
-              onClick={() => setActiveMenu('Home')}
+              onClick={() => handleSelectMenu('Home')}
               title="Admin User"
             >
               A
@@ -1814,7 +1855,7 @@ function AdminDashboard({
                 type="button"
                 className="alb-request-btn"
                 style={{ padding: '12px 24px', fontSize: '14px' }}
-                onClick={() => setActiveMenu('Sessions')}
+                onClick={() => handleSelectMenu('Sessions')}
               >
                 View Live Sessions →
               </button>
@@ -1823,7 +1864,7 @@ function AdminDashboard({
             <div className="alb-wallet-kpi-grid">
               <div
                 className="alb-wallet-kpi-card"
-                onClick={() => setActiveMenu('Sessions')}
+                onClick={() => handleSelectMenu('Sessions')}
                 style={{ cursor: 'pointer' }}
               >
                 <div
@@ -1883,7 +1924,7 @@ function AdminDashboard({
 
               <div
                 className="alb-wallet-kpi-card"
-                onClick={() => setActiveMenu('Wallet')}
+                onClick={() => handleSelectMenu('Wallet')}
                 style={{ cursor: 'pointer' }}
               >
                 <div
@@ -2645,7 +2686,10 @@ function AdminDashboard({
                       className="alb-search-input"
                       style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
                       value={reqTeacherId}
-                      onChange={(e) => setReqTeacherId(e.target.value)}
+                      onChange={(e) => {
+                        setReqTeacherId(e.target.value);
+                        setReqSubjectName('');
+                      }}
                       required
                     >
                       <option value="">Choose teacher</option>
@@ -2661,20 +2705,51 @@ function AdminDashboard({
                     <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
                       Subject *
                     </label>
-                    <select
-                      className="alb-search-input"
-                      style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
-                      value={reqSubjectName}
-                      onChange={(e) => setReqSubjectName(e.target.value)}
-                      required
-                    >
-                      <option value="">Choose subject</option>
-                      {subjects.map((sub) => (
-                        <option key={sub.id} value={sub.name}>
-                          {sub.name}
-                        </option>
-                      ))}
-                    </select>
+                    {(() => {
+                      const selectedTeacherObj = teachers.find(
+                        (t) => String(t.id) === String(reqTeacherId)
+                      );
+                      const teacherSubjNames = Array.isArray(selectedTeacherObj?.subjects)
+                        ? selectedTeacherObj.subjects.map((s) =>
+                            String(typeof s === 'object' && s !== null ? s.name : s).toLowerCase()
+                          )
+                        : [];
+                      const filteredReqSubjects = reqTeacherId
+                        ? subjects.filter((sub) =>
+                            teacherSubjNames.includes(String(sub.name).toLowerCase())
+                          )
+                        : [];
+
+                      return (
+                        <select
+                          className="alb-search-input"
+                          style={{
+                            borderRadius: '8px',
+                            height: '42px',
+                            paddingLeft: '14px',
+                            opacity: !reqTeacherId ? 0.65 : 1,
+                            cursor: !reqTeacherId ? 'not-allowed' : 'pointer',
+                          }}
+                          value={reqSubjectName}
+                          onChange={(e) => setReqSubjectName(e.target.value)}
+                          disabled={!reqTeacherId}
+                          required
+                        >
+                          <option value="">
+                            {!reqTeacherId
+                              ? 'Select teacher first'
+                              : filteredReqSubjects.length === 0
+                              ? 'No subjects assigned'
+                              : 'Choose subject'}
+                          </option>
+                          {filteredReqSubjects.map((sub) => (
+                            <option key={sub.id} value={sub.name}>
+                              {sub.name}
+                            </option>
+                          ))}
+                        </select>
+                      );
+                    })()}
                   </div>
                 </div>
 
