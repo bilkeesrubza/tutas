@@ -55,8 +55,6 @@ function Login({ setCurrentUser }) {
       return;
 
     } catch (error) {
-      console.log(error.response?.data);
-
       if (error.response) {
         setError(
           error.response.data?.detail || 'Invalid email or password.'

@@ -35,6 +35,7 @@ function TeacherDashboard({
   const [selectedReportForView, setSelectedReportForView] = useState(null);
 
   useEffect(() => {
+    if (!localStorage.getItem('token')) return;
     const fetchTeacherData = async () => {
       setIsLoadingTeacher(true);
       try {
@@ -43,19 +44,21 @@ function TeacherDashboard({
           api.get('reports/').catch(() => ({ data: [] })),
         ]);
 
-        setScheduledClasses(classesRes.data);
-        if (reportsRes.data) {
+        if (Array.isArray(classesRes.data)) {
+          setScheduledClasses(classesRes.data);
+        }
+        if (Array.isArray(reportsRes.data)) {
           setClassReports(reportsRes.data);
         }
       } catch (error) {
-        console.log('Error fetching teacher data:', error.response?.data || error);
+        notify.error('Unable to load your classes. Please refresh.');
       } finally {
         setIsLoadingTeacher(false);
       }
     };
 
     fetchTeacherData();
-  }, [setScheduledClasses]);
+  }, [setScheduledClasses, notify]);
 
   // Find the logged-in teacher
   const teacher = teachers.find(
@@ -222,7 +225,6 @@ function TeacherDashboard({
 
       notify.success('Class report submitted successfully! The session is now marked as Completed.');
     } catch (err) {
-      console.error('Report submission error:', err.response?.data || err);
       const errMsg =
         err.response?.data?.detail ||
         err.response?.data?.error ||
@@ -595,7 +597,7 @@ function TeacherDashboard({
             ) : (
               <div className="teacher-grid">
                 {teacherSubjects.map((subject, index) => (
-                  <div className="teacher-info-card" key={index}>
+                  <div className="teacher-info-card" key={`${subject}-${index}`}>
                     <div className="teacher-card-top-icon">▧</div>
                     <h3>{subject}</h3>
                     <p>Assigned teaching subject</p>

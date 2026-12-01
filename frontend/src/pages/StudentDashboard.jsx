@@ -30,14 +30,15 @@ function StudentDashboard({
   const enrollments = student?.enrollments || [];
 
   useEffect(() => {
+    if (!localStorage.getItem('token')) return;
     const fetchReports = async () => {
       try {
         const res = await api.get('reports/');
-        if (res.data) {
+        if (Array.isArray(res.data)) {
           setClassReports(res.data);
         }
       } catch (e) {
-        console.log('Error fetching student reports:', e);
+        // Keep existing reports state if fetch fails
       }
     };
     fetchReports();

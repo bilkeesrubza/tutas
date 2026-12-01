@@ -71,7 +71,7 @@ function AppContent() {
   }, [currentUser]);
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || !localStorage.getItem('token')) return;
     let cancelled = false;
 
     const fetchData = async () => {
@@ -94,15 +94,25 @@ function AppContent() {
         if (cancelled) return;
 
         const studentsList =
-          studentsRes.status === 'fulfilled' ? studentsRes.value.data : [];
+          studentsRes.status === 'fulfilled' && Array.isArray(studentsRes.value.data)
+            ? studentsRes.value.data
+            : [];
         const teachersList =
-          teachersRes.status === 'fulfilled' ? teachersRes.value.data : [];
+          teachersRes.status === 'fulfilled' && Array.isArray(teachersRes.value.data)
+            ? teachersRes.value.data
+            : [];
         const subjectsList =
-          subjectsRes.status === 'fulfilled' ? subjectsRes.value.data : [];
+          subjectsRes.status === 'fulfilled' && Array.isArray(subjectsRes.value.data)
+            ? subjectsRes.value.data
+            : [];
         const enrollmentsList =
-          enrollmentsRes.status === 'fulfilled' ? enrollmentsRes.value.data : [];
+          enrollmentsRes.status === 'fulfilled' && Array.isArray(enrollmentsRes.value.data)
+            ? enrollmentsRes.value.data
+            : [];
         const classesList =
-          classesRes.status === 'fulfilled' ? classesRes.value.data : [];
+          classesRes.status === 'fulfilled' && Array.isArray(classesRes.value.data)
+            ? classesRes.value.data
+            : [];
 
         const updatedStudents = studentsList.map((student) => ({
           ...student,

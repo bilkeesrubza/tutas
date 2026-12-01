@@ -63,14 +63,15 @@ function AdminDashboard({
   const [showViewReportModal, setShowViewReportModal] = useState(false);
 
   useEffect(() => {
+    if (!localStorage.getItem('token')) return;
     const fetchAdminReports = async () => {
       try {
         const res = await api.get('reports/');
-        if (res.data) {
+        if (Array.isArray(res.data)) {
           setClassReports(res.data);
         }
       } catch (err) {
-        console.log('Error fetching admin reports:', err);
+        // Reports list remains empty if unavailable
       }
     };
     fetchAdminReports();
@@ -117,13 +118,14 @@ function AdminDashboard({
   const [editSubject, setEditSubject] = useState(null);
 
   const fetchChatContacts = useCallback(async () => {
+    if (!localStorage.getItem('token')) return;
     try {
       const res = await api.get('accounts/chat-contacts/');
       if (Array.isArray(res.data)) {
         setChatContacts(res.data);
       }
     } catch (err) {
-      console.log('Error fetching chat contacts:', err);
+      // Keep existing contacts if polling fails
     }
   }, []);
 
@@ -154,10 +156,6 @@ function AdminDashboard({
 
   useEffect(() => {
     if (activeMenu !== 'Chat') return;
-    fetchChatContacts();
-    if (selectedChatUser) {
-      fetchChatMessages(selectedChatUser.id, false);
-    }
     const interval = setInterval(() => {
       fetchChatContacts();
       if (selectedChatUser) {
@@ -476,8 +474,7 @@ function AdminDashboard({
       setRescheduleModalOpen(false);
       notify.success('Class rescheduled successfully!');
     } catch (err) {
-      console.error('Error rescheduling class:', err);
-      notify.error('Failed to reschedule class. Please try again.');
+      notify.error(err.response?.data?.detail || 'Failed to reschedule class. Please try again.');
     } finally {
       setIsSubmittingReschedule(false);
     }
@@ -544,8 +541,7 @@ function AdminDashboard({
       setRequestModalOpen(false);
       notify.success('New session scheduled successfully!');
     } catch (err) {
-      console.error('Error requesting session:', err);
-      notify.error('Failed to schedule session.');
+      notify.error(err.response?.data?.detail || 'Failed to schedule session.');
     } finally {
       setIsSubmittingRequest(false);
     }
@@ -660,8 +656,7 @@ function AdminDashboard({
       setWalletModalOpen(false);
       notify.success(`Successfully added ${walletAddCredits} session credits (₹${(walletAddCredits * RATE_PER_SESSION).toLocaleString('en-IN')})!`);
     } catch (err) {
-      console.error('Wallet top-up error:', err);
-      notify.error('Failed to update wallet balance.');
+      notify.error(err.response?.data?.detail || 'Failed to update wallet balance.');
     } finally {
       setIsSubmittingWallet(false);
     }
