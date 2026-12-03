@@ -213,6 +213,26 @@ function StudentDashboard({
       ? Math.min(100, parseFloat(((totalCompletedSessions / totalAllowedSessions) * 100).toFixed(2)))
       : 0;
 
+  const getStudentAvatarSrc = (studentObj) => {
+    const g = studentObj?.gender?.toLowerCase();
+    if (g === 'female') return '/avatars/girl-avatar.jpg';
+    if (g === 'male') return '/avatars/boy-avatar.jpg';
+    return null;
+  };
+
+  const avatarSrc = getStudentAvatarSrc(student);
+
+  const renderAvatarContent = () =>
+    avatarSrc ? (
+      <img
+        src={avatarSrc}
+        alt={`${student?.name || 'Student'} avatar`}
+        className="stu-cartoon-avatar-img"
+      />
+    ) : (
+      (student?.name || 'S').charAt(0).toUpperCase()
+    );
+
   const menuItems = [
     { name: 'Dashboard', icon: '▦' },
     { name: 'Sessions', icon: '◷' },
@@ -255,7 +275,7 @@ function StudentDashboard({
         <div className="stu-sidebar-bottom">
           <div className="stu-sidebar-user">
             <div className="stu-avatar-sm">
-              {(student?.name || 'S').charAt(0).toUpperCase()}
+              {renderAvatarContent()}
             </div>
             <div className="stu-sidebar-user-info">
               <strong>{student?.name || 'Student'}</strong>
@@ -276,7 +296,7 @@ function StudentDashboard({
           </div>
           <div className="stu-topbar-user">
             <div className="stu-avatar-lg">
-              {(student?.name || 'S').charAt(0).toUpperCase()}
+              {renderAvatarContent()}
             </div>
             <div>
               <strong>{student?.name || 'Student'}</strong>
@@ -319,7 +339,7 @@ function StudentDashboard({
                     <div className="stu-clay-top-row">
                       <div className="stu-clay-greeting">
                         <div className="stu-clay-avatar-badge">
-                          {(student?.name || 'S').charAt(0).toUpperCase()}
+                          {renderAvatarContent()}
                         </div>
                         <div>
                           <h2>Welcome back, {student?.name || 'Student'}! 👋</h2>
@@ -995,7 +1015,7 @@ function StudentDashboard({
               <section className="student-content">
                 <div className="stu-profile-banner">
                   <div className="stu-profile-avatar">
-                    {(student?.name || 'S').charAt(0).toUpperCase()}
+                    {renderAvatarContent()}
                   </div>
                   <div>
                     <h2>{student?.name || 'Student'}</h2>

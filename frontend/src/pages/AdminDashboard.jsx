@@ -83,6 +83,7 @@ function AdminDashboard({
   const [studentClass, setStudentClass] = useState('');
   const [editStudent, setEditStudent] = useState(null);
   const [studentAge, setStudentAge] = useState('');
+  const [studentGender, setStudentGender] = useState('not_specified');
   const [studentWhatsApp, setStudentWhatsApp] = useState('');
   const [studentAlternativeMobile, setStudentAlternativeMobile] = useState('');
   const [studentAddress, setStudentAddress] = useState('');
@@ -674,6 +675,7 @@ function AdminDashboard({
           email: studentEmail,
           student_class: studentClass,
           age: Number(studentAge),
+          gender: studentGender,
           whatsapp_number: studentWhatsApp,
           alternative_mobile: studentAlternativeMobile,
           address: studentAddress,
@@ -699,6 +701,7 @@ function AdminDashboard({
           password: studentPassword,
           student_class: studentClass,
           age: Number(studentAge),
+          gender: studentGender,
           whatsapp_number: studentWhatsApp,
           alternative_mobile: studentAlternativeMobile,
           address: studentAddress,
@@ -718,6 +721,7 @@ function AdminDashboard({
       setStudentName('');
       setStudentClass('');
       setStudentAge('');
+      setStudentGender('not_specified');
       setStudentWhatsApp('');
       setStudentAlternativeMobile('');
       setStudentAddress('');
@@ -735,6 +739,7 @@ function AdminDashboard({
     setStudentName(st.name || '');
     setStudentClass(st.student_class || st.class || '');
     setStudentAge(st.age || '');
+    setStudentGender(st.gender || 'not_specified');
     setStudentWhatsApp(st.whatsapp_number || '');
     setStudentAlternativeMobile(st.alternative_mobile || '');
     setStudentAddress(st.address || '');
@@ -2287,6 +2292,7 @@ function AdminDashboard({
                       setStudentName('');
                       setStudentClass('');
                       setStudentAge('');
+                      setStudentGender('not_specified');
                       setStudentWhatsApp('');
                       setStudentAlternativeMobile('');
                       setStudentAddress('');
@@ -3363,6 +3369,22 @@ function AdminDashboard({
                       required
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                    Gender
+                  </label>
+                  <select
+                    className="alb-search-input"
+                    style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
+                    value={studentGender}
+                    onChange={(e) => setStudentGender(e.target.value)}
+                  >
+                    <option value="female">Female</option>
+                    <option value="male">Male</option>
+                    <option value="not_specified">Not Specified</option>
+                  </select>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
