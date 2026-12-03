@@ -2,6 +2,12 @@ from django.db import models
 from accounts.models import User
 
 class Student(models.Model):
+    GENDER_CHOICES = (
+        ('female', 'Female'),
+        ('male', 'Male'),
+        ('not_specified', 'Not Specified'),
+    )
+
     user = models.OneToOneField(
 
         User,
@@ -15,6 +21,13 @@ class Student(models.Model):
     student_class = models.CharField(max_length=50)
 
     age = models.PositiveIntegerField()
+
+    gender = models.CharField(
+        max_length=20,
+        choices=GENDER_CHOICES,
+        default='not_specified',
+        blank=True,
+    )
 
     whatsapp_number = models.CharField(max_length=15)
 

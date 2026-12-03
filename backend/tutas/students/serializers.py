@@ -14,6 +14,7 @@ class StudentSerializer(serializers.ModelSerializer):
                 'password',
                 'student_class',
                 'age',
+                'gender',
                 'whatsapp_number',
                 'alternative_mobile',
                 'address',]
