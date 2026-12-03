@@ -1027,6 +1027,14 @@
   animation: albSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.alb-modal-card > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 @keyframes albSlideUp {
   from {
     opacity: 0;
@@ -1073,6 +1081,8 @@
 }
 
 .alb-modal-body {
+  flex: 1;
+  min-height: 0;
   padding: 24px;
   overflow-y: auto;
   display: flex;
@@ -1081,6 +1091,7 @@
 }
 
 .alb-modal-footer {
+  flex-shrink: 0;
   padding: 16px 24px;
   border-top: 1px solid var(--alb-card-border);
   display: flex;
