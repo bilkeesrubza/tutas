@@ -89,6 +89,8 @@ function AdminDashboard({
   const [studentAddress, setStudentAddress] = useState('');
   const [studentEmail, setStudentEmail] = useState('');
   const [studentPassword, setStudentPassword] = useState('');
+  const [studentFormErrors, setStudentFormErrors] = useState({});
+  const [isSavingStudent, setIsSavingStudent] = useState(false);
   const [usersSubTab, setUsersSubTab] = useState('students'); // 'students' or 'teachers'
 
   // Teacher CRUD states
@@ -248,6 +250,10 @@ function AdminDashboard({
       student = students.find((s) => String(s.id) === String(item.studentId));
     }
 
+    if (students.length > 0 && !student) {
+      return null;
+    }
+
     const teacherId = item.teacher || enrollment?.teacher;
     const teacher = teachers.find((t) => String(t.id) === String(teacherId));
 
@@ -292,7 +298,7 @@ function AdminDashboard({
       remainingSessions: remaining,
       isLowBalance,
     };
-  });
+  }).filter(Boolean);
 
   // Also include any enrollments without scheduled class entries so they appear
   students.forEach((student) => {
@@ -668,18 +674,58 @@ function AdminDashboard({
   // -------------------------------------------------------------------------
   const addStudent = async (e) => {
     e.preventDefault();
+    const validationErrors = {};
+    const trimmedName = studentName.trim();
+    const trimmedClass = studentClass.trim();
+    const trimmedEmail = studentEmail.trim().toLowerCase();
+    const trimmedWhatsApp = studentWhatsApp.trim();
+    const trimmedAltMobile = studentAlternativeMobile.trim();
+    const trimmedAddress = studentAddress.trim();
+    const ageNum = Number(studentAge);
+
+    if (!trimmedName) validationErrors.name = 'Full name is required.';
+    if (!trimmedClass) validationErrors.student_class = 'Class / Grade is required.';
+    if (!ageNum || ageNum < 1) validationErrors.age = 'Please enter a valid age.';
+    if (!trimmedWhatsApp) {
+      validationErrors.whatsapp_number = 'WhatsApp number is required.';
+    } else if (trimmedWhatsApp.length > 15) {
+      validationErrors.whatsapp_number = 'WhatsApp number cannot exceed 15 characters.';
+    }
+    if (trimmedAltMobile.length > 15) {
+      validationErrors.alternative_mobile = 'Alternative phone cannot exceed 15 characters.';
+    }
+    if (!trimmedEmail) validationErrors.email = 'Email address is required.';
+    if (editStudent === null && !studentPassword.trim()) {
+      validationErrors.password = 'Password is required.';
+    }
+    if (!trimmedAddress) validationErrors.address = 'Residential address is required.';
+
+    if (Object.keys(validationErrors).length > 0) {
+      setStudentFormErrors(validationErrors);
+      notify.error(Object.values(validationErrors)[0]);
+      return;
+    }
+
+    setStudentFormErrors({});
+    setIsSavingStudent(true);
+
     try {
+      const payload = {
+        name: trimmedName,
+        email: trimmedEmail,
+        student_class: trimmedClass,
+        age: ageNum,
+        gender: studentGender || 'not_specified',
+        whatsapp_number: trimmedWhatsApp,
+        alternative_mobile: trimmedAltMobile,
+        address: trimmedAddress,
+      };
+
       if (editStudent !== null) {
-        const response = await api.patch(`students/${editStudent}/`, {
-          name: studentName,
-          email: studentEmail,
-          student_class: studentClass,
-          age: Number(studentAge),
-          gender: studentGender,
-          whatsapp_number: studentWhatsApp,
-          alternative_mobile: studentAlternativeMobile,
-          address: studentAddress,
-        });
+        if (studentPassword.trim()) {
+          payload.password = studentPassword.trim();
+        }
+        const response = await api.patch(`students/${editStudent}/`, payload);
 
         setStudents((prev) =>
           prev.map((student) =>
@@ -695,26 +741,31 @@ function AdminDashboard({
         setEditStudent(null);
         notify.success('Student updated successfully!');
       } else {
-        const response = await api.post('students/', {
-          name: studentName,
-          email: studentEmail,
-          password: studentPassword,
-          student_class: studentClass,
-          age: Number(studentAge),
-          gender: studentGender,
-          whatsapp_number: studentWhatsApp,
-          alternative_mobile: studentAlternativeMobile,
-          address: studentAddress,
-        });
+        payload.password = studentPassword;
+        const response = await api.post('students/', payload);
 
-        setStudents((prev) => [
-          ...prev,
-          {
-            ...response.data,
-            studentClass: response.data.student_class,
-            enrollments: [],
-          },
-        ]);
+        const listRes = await api.get('students/').catch(() => null);
+        if (listRes && Array.isArray(listRes.data)) {
+          setStudents((prev) =>
+            listRes.data.map((st) => {
+              const existing = prev.find((p) => String(p.id) === String(st.id));
+              return {
+                ...st,
+                studentClass: st.student_class,
+                enrollments: existing?.enrollments || [],
+              };
+            })
+          );
+        } else {
+          setStudents((prev) => [
+            ...prev,
+            {
+              ...response.data,
+              studentClass: response.data.student_class,
+              enrollments: [],
+            },
+          ]);
+        }
         notify.success('Student added successfully!');
       }
 
@@ -727,10 +778,25 @@ function AdminDashboard({
       setStudentAddress('');
       setStudentEmail('');
       setStudentPassword('');
+      setStudentFormErrors({});
       setShowStudentForm(false);
     } catch (error) {
-      console.log('Student error:', error.response?.data);
-      notify.error('Unable to save student. Please check details.');
+      const errData = error.response?.data;
+      const parsedErrors = {};
+      if (errData && typeof errData === 'object' && !Array.isArray(errData)) {
+        Object.entries(errData).forEach(([key, val]) => {
+          parsedErrors[key] = Array.isArray(val) ? val[0] : String(val);
+        });
+      }
+      setStudentFormErrors(parsedErrors);
+      const firstMsg =
+        parsedErrors.detail ||
+        parsedErrors.non_field_errors ||
+        Object.values(parsedErrors)[0] ||
+        'Unable to save student. Please check details.';
+      notify.error(firstMsg);
+    } finally {
+      setIsSavingStudent(false);
     }
   };
 
@@ -745,6 +811,7 @@ function AdminDashboard({
     setStudentAddress(st.address || '');
     setStudentEmail(st.email || '');
     setStudentPassword('');
+    setStudentFormErrors({});
     setShowStudentForm(true);
   };
 
@@ -752,18 +819,38 @@ function AdminDashboard({
     const confirmed = await confirm({
       title: 'Delete Student',
       message: 'Are you sure you want to delete this student?',
-      subMessage: 'This will permanently remove the student profile and associated enrollments.',
+      subMessage: 'This will permanently remove the student profile, enrollments, and all scheduled sessions for this student.',
       confirmText: 'Delete Student',
       cancelText: 'Cancel',
       variant: 'danger',
     });
     if (!confirmed) return;
     try {
+      const studentToDelete = students.find((s) => String(s.id) === String(id));
+      const deletedEnrollmentIds = new Set(
+        (studentToDelete?.enrollments || []).map((en) =>
+          String(en.id || en.enrollmentId)
+        )
+      );
+
       await api.delete(`students/${id}/`);
-      setStudents((prev) => prev.filter((s) => s.id !== id));
-      notify.success('Student deleted successfully!');
+
+      setStudents((prev) => prev.filter((s) => String(s.id) !== String(id)));
+      setScheduledClasses((prev) =>
+        prev.filter((cls) => {
+          const eid =
+            typeof cls.enrollment === 'object' && cls.enrollment !== null
+              ? cls.enrollment.id
+              : cls.enrollment;
+          return !deletedEnrollmentIds.has(String(eid));
+        })
+      );
+      setClassReports((prev) =>
+        prev.filter((r) => String(r.student) !== String(id))
+      );
+      notify.success('Student and all related sessions deleted successfully!');
     } catch (error) {
-      notify.error('Unable to delete student.');
+      notify.error(error.response?.data?.detail || 'Unable to delete student.');
     }
   };
 
@@ -2298,6 +2385,7 @@ function AdminDashboard({
                       setStudentAddress('');
                       setStudentEmail('');
                       setStudentPassword('');
+                      setStudentFormErrors({});
                       setShowStudentForm(true);
                     }}
                   >
@@ -3339,6 +3427,11 @@ function AdminDashboard({
                     onChange={(e) => setStudentName(e.target.value)}
                     required
                   />
+                  {studentFormErrors.name && (
+                    <div style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px' }}>
+                      {studentFormErrors.name}
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -3354,6 +3447,11 @@ function AdminDashboard({
                       onChange={(e) => setStudentClass(e.target.value)}
                       required
                     />
+                    {studentFormErrors.student_class && (
+                      <div style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px' }}>
+                        {studentFormErrors.student_class}
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
@@ -3368,6 +3466,11 @@ function AdminDashboard({
                       onChange={(e) => setStudentAge(e.target.value)}
                       required
                     />
+                    {studentFormErrors.age && (
+                      <div style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px' }}>
+                        {studentFormErrors.age}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -3385,6 +3488,11 @@ function AdminDashboard({
                     <option value="male">Male</option>
                     <option value="not_specified">Not Specified</option>
                   </select>
+                  {studentFormErrors.gender && (
+                    <div style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px' }}>
+                      {studentFormErrors.gender}
+                    </div>
+                  )}
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -3394,12 +3502,18 @@ function AdminDashboard({
                     </label>
                     <input
                       type="tel"
+                      maxLength={15}
                       className="alb-search-input"
                       style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
                       value={studentWhatsApp}
                       onChange={(e) => setStudentWhatsApp(e.target.value)}
                       required
                     />
+                    {studentFormErrors.whatsapp_number && (
+                      <div style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px' }}>
+                        {studentFormErrors.whatsapp_number}
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
@@ -3407,11 +3521,17 @@ function AdminDashboard({
                     </label>
                     <input
                       type="tel"
+                      maxLength={15}
                       className="alb-search-input"
                       style={{ borderRadius: '8px', height: '42px', paddingLeft: '14px' }}
                       value={studentAlternativeMobile}
                       onChange={(e) => setStudentAlternativeMobile(e.target.value)}
                     />
+                    {studentFormErrors.alternative_mobile && (
+                      <div style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px' }}>
+                        {studentFormErrors.alternative_mobile}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -3427,6 +3547,11 @@ function AdminDashboard({
                     onChange={(e) => setStudentEmail(e.target.value)}
                     required
                   />
+                  {studentFormErrors.email && (
+                    <div style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px' }}>
+                      {studentFormErrors.email}
+                    </div>
+                  )}
                 </div>
 
                 {editStudent === null && (
@@ -3442,6 +3567,11 @@ function AdminDashboard({
                       onChange={(e) => setStudentPassword(e.target.value)}
                       required
                     />
+                    {studentFormErrors.password && (
+                      <div style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px' }}>
+                        {studentFormErrors.password}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -3456,6 +3586,11 @@ function AdminDashboard({
                     onChange={(e) => setStudentAddress(e.target.value)}
                     required
                   />
+                  {studentFormErrors.address && (
+                    <div style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px' }}>
+                      {studentFormErrors.address}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -3464,11 +3599,16 @@ function AdminDashboard({
                   type="button"
                   className="alb-btn-secondary"
                   onClick={() => setShowStudentForm(false)}
+                  disabled={isSavingStudent}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="alb-btn-primary">
-                  {editStudent !== null ? 'Update Student' : 'Save Student'}
+                <button type="submit" className="alb-btn-primary" disabled={isSavingStudent}>
+                  {isSavingStudent
+                    ? 'Saving...'
+                    : editStudent !== null
+                    ? 'Update Student'
+                    : 'Save Student'}
                 </button>
               </div>
             </form>
