@@ -304,111 +304,296 @@ function StudentDashboard({
         ) : (
           <>
             {/* =================== DASHBOARD =================== */}
-            {activeMenu === 'Dashboard' && (
-              <section className="student-content">
-                <div className="stu-welcome-banner">
-                  <div>
-                    <p>YOUR LEARNING SPACE</p>
-                    <h2>Welcome back, {student?.name || 'Student'}!</h2>
-                    <span>Track your sessions, subjects, and learning progress from Tutas LMS.</span>
-                  </div>
-                  <div className="stu-welcome-symbol">✦</div>
-                </div>
+            {activeMenu === 'Dashboard' && (() => {
+              const donutRadius = 44;
+              const donutCirc = 2 * Math.PI * donutRadius;
+              const donutOffset = donutCirc * (1 - progressPercentage / 100);
+              const upcomingOrActive = myClasses
+                .filter((c) => getSessionStatus(c) !== 'Completed')
+                .slice(0, 4);
 
-                <div className="stu-stats-grid">
-                  <div className="stu-stat-card">
-                    <div className="stu-stat-icon purple">▧</div>
-                    <p>My Subjects</p>
-                    <h2>{enrollments.length}</h2>
-                  </div>
-                  <div className="stu-stat-card">
-                    <div className="stu-stat-icon orange">◷</div>
-                    <p>Total Sessions</p>
-                    <h2>{totalAllowedSessions}</h2>
-                  </div>
-                  <div className="stu-stat-card">
-                    <div className="stu-stat-icon green">✓</div>
-                    <p>Completed</p>
-                    <h2>{totalCompletedSessions}</h2>
-                  </div>
-                  <div className="stu-stat-card">
-                    <div className="stu-stat-icon blue">↗</div>
-                    <p>Remaining</p>
-                    <h2>{remainingSessions}</h2>
-                  </div>
-                </div>
+              return (
+                <section className="student-content">
+                  <div className="stu-clay-bento">
+                    {/* Top Row: Pastel Greeting + 3 Clay KPI Cards */}
+                    <div className="stu-clay-top-row">
+                      <div className="stu-clay-greeting">
+                        <div className="stu-clay-avatar-badge">
+                          {(student?.name || 'S').charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <h2>Welcome back, {student?.name || 'Student'}! 👋</h2>
+                          <p>
+                            Let&apos;s make today&apos;s learning amazing! Track your classes and progress here.
+                          </p>
+                        </div>
+                      </div>
 
-                {/* Overall Progress Card */}
-                <div className="stu-progress-overview">
-                  <h3>Overall Learning Progress</h3>
-                  <div className="stu-progress-bar-container">
-                    <div className="stu-progress-bar-track">
                       <div
-                        className="stu-progress-bar-fill"
-                        style={{ width: `${progressPercentage}%` }}
-                      />
+                        className="stu-clay-kpi lavender"
+                        onClick={() => setActiveMenu('My Subjects')}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span className="stu-clay-kpi-label">My Subjects</span>
+                          <span className="stu-clay-kpi-icon lavender">▧</span>
+                        </div>
+                        <div className="stu-clay-kpi-value">{enrollments.length}</div>
+                        <span className="stu-clay-kpi-sub">Active enrollments</span>
+                      </div>
+
+                      <div
+                        className="stu-clay-kpi peach"
+                        onClick={() => setActiveMenu('Sessions')}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span className="stu-clay-kpi-label">Total Sessions</span>
+                          <span className="stu-clay-kpi-icon peach">◷</span>
+                        </div>
+                        <div className="stu-clay-kpi-value">{totalAllowedSessions}</div>
+                        <span className="stu-clay-kpi-sub">{remainingSessions} remaining</span>
+                      </div>
+
+                      <div
+                        className="stu-clay-kpi mint"
+                        onClick={() => setActiveMenu('My Progress')}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span className="stu-clay-kpi-label">Completed</span>
+                          <span className="stu-clay-kpi-icon mint">✓</span>
+                        </div>
+                        <div className="stu-clay-kpi-value">{totalCompletedSessions}</div>
+                        <span className="stu-clay-kpi-sub">{progressPercentage}% done</span>
+                      </div>
                     </div>
-                    <span className="stu-progress-percent">{progressPercentage}%</span>
-                  </div>
-                  <p className="stu-progress-summary">
-                    {totalCompletedSessions} of {totalAllowedSessions} sessions completed
-                  </p>
-                </div>
 
-                {/* Quick Subject Cards */}
-                <div className="stu-section-heading">
-                  <div>
-                    <h2>My Tuition Subjects</h2>
-                    <p>Your enrolled subjects and progress</p>
-                  </div>
-                  <button
-                    type="button"
-                    className="stu-text-button"
-                    onClick={() => setActiveMenu('My Subjects')}
-                  >
-                    View All →
-                  </button>
-                </div>
+                    {/* Middle Row: Learning Progress Bars + My Sessions */}
+                    <div className="stu-clay-mid-row">
+                      <div className="stu-clay-panel">
+                        <div className="stu-clay-panel-head">
+                          <h3>Subject Progress Overview</h3>
+                          <button
+                            type="button"
+                            className="stu-text-button"
+                            onClick={() => setActiveMenu('My Progress')}
+                          >
+                            Details →
+                          </button>
+                        </div>
 
-                {enrollments.length > 0 ? (
-                  <div className="stu-subjects-grid">
-                    {enrollments.map((enrollment) => {
-                      const total = Number(enrollment.sessionCount || enrollment.total_sessions || 0);
-                      const completed = getCompletedCountForEnrollment(enrollment);
-                      const remaining = Math.max(0, total - completed);
-                      const progress = total > 0 ? Math.min(100, parseFloat(((completed / total) * 100).toFixed(2))) : 0;
-
-                      return (
-                        <div className="stu-subject-card" key={enrollment.id}>
-                          <div className="stu-subject-card-top">
-                            <div className="stu-subject-icon">▧</div>
-                            <span className="stu-subject-badge">{completed}/{total}</span>
+                        {enrollments.length === 0 ? (
+                          <p style={{ color: '#8b82a3', fontSize: '13px', margin: 0 }}>
+                            No tuition subjects enrolled yet.
+                          </p>
+                        ) : (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            {enrollments.map((enrollment) => {
+                              const total = Number(enrollment.sessionCount || enrollment.total_sessions || 0);
+                              const completed = getCompletedCountForEnrollment(enrollment);
+                              const pct = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
+                              return (
+                                <div key={enrollment.id}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '5px' }}>
+                                    <strong>{getSubjectName(enrollment)}</strong>
+                                    <span style={{ color: '#5b3ec4', fontWeight: 700 }}>
+                                      {completed}/{total} ({pct}%)
+                                    </span>
+                                  </div>
+                                  <div className="stu-progress-bar-track">
+                                    <div
+                                      className="stu-progress-bar-fill"
+                                      style={{ width: `${pct}%`, background: 'linear-gradient(90deg, #8b6ff7, #5b3ec4)' }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
-                          <h3>{getSubjectName(enrollment)}</h3>
-                          <p className="stu-subject-teacher">Teacher: {getTeacherName(enrollment)}</p>
-                          <div className="stu-mini-progress-container">
-                            <div className="stu-mini-progress-track">
-                              <div className="stu-mini-progress-fill" style={{ width: `${progress}%` }} />
-                            </div>
-                            <span>{progress}%</span>
+                        )}
+                      </div>
+
+                      <div className="stu-clay-panel">
+                        <div className="stu-clay-panel-head">
+                          <h3>My Sessions</h3>
+                          <button
+                            type="button"
+                            className="stu-text-button"
+                            onClick={() => setActiveMenu('Sessions')}
+                          >
+                            View All →
+                          </button>
+                        </div>
+
+                        {upcomingOrActive.length === 0 ? (
+                          <p style={{ color: '#8b82a3', fontSize: '13px', margin: 0 }}>
+                            No upcoming or active sessions right now.
+                          </p>
+                        ) : (
+                          <div className="stu-clay-task-list">
+                            {upcomingOrActive.map((cls) => {
+                              const status = getSessionStatus(cls);
+                              return (
+                                <div className="stu-clay-task-item" key={cls.id}>
+                                  <div className="stu-clay-task-info">
+                                    <strong>{getSubjectForClass(cls)}</strong>
+                                    <span>
+                                      {formatDate(cls.scheduled_date)} · {formatTime(cls.start_time)}
+                                    </span>
+                                  </div>
+                                  <span className={`stu-status-badge ${status.toLowerCase()}`}>
+                                    {status}
+                                  </span>
+                                </div>
+                              );
+                            })}
                           </div>
-                          <div className="stu-subject-stats">
-                            <span>✓ {completed} done</span>
-                            <span>⧖ {remaining} left</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Bottom Row: Overall Progress Donut + Reminder + Encouragement */}
+                    <div className="stu-clay-bottom-row">
+                      <div className="stu-clay-panel">
+                        <div className="stu-clay-panel-head">
+                          <h3>Overall Progress</h3>
+                        </div>
+                        <div className="stu-clay-donut-wrap">
+                          <svg width="116" height="116" viewBox="0 0 116 116">
+                            <circle
+                              cx="58"
+                              cy="58"
+                              r={donutRadius}
+                              fill="transparent"
+                              stroke="#efeaff"
+                              strokeWidth="14"
+                            />
+                            <circle
+                              cx="58"
+                              cy="58"
+                              r={donutRadius}
+                              fill="transparent"
+                              stroke="#6d4aff"
+                              strokeWidth="14"
+                              strokeLinecap="round"
+                              strokeDasharray={donutCirc}
+                              strokeDashoffset={donutOffset}
+                              transform="rotate(-90 58 58)"
+                            />
+                            <text
+                              x="58"
+                              y="55"
+                              textAnchor="middle"
+                              fontSize="19"
+                              fontWeight="800"
+                              fill="#251d3a"
+                            >
+                              {Math.round(progressPercentage)}%
+                            </text>
+                            <text
+                              x="58"
+                              y="70"
+                              textAnchor="middle"
+                              fontSize="10"
+                              fontWeight="600"
+                              fill="#8b82a3"
+                            >
+                              Completed
+                            </text>
+                          </svg>
+
+                          <div>
+                            <p style={{ margin: '0 0 6px', fontSize: '13.5px', fontWeight: 700, color: '#251d3a' }}>
+                              {totalCompletedSessions} of {totalAllowedSessions} sessions done
+                            </p>
+                            <p style={{ margin: 0, fontSize: '12.5px', color: '#8b82a3' }}>
+                              {remainingSessions} sessions remaining across {enrollments.length} subject{enrollments.length === 1 ? '' : 's'}
+                            </p>
                           </div>
                         </div>
-                      );
-                    })}
+                      </div>
+
+                      <div className="stu-clay-reminder">
+                        <div>
+                          <h3>Don&apos;t forget!</h3>
+                          <p style={{ marginTop: '6px' }}>
+                            You have <strong>{tabCounts.Upcoming}</strong> upcoming and{' '}
+                            <strong>{tabCounts.Active}</strong> active session{tabCounts.Active === 1 ? '' : 's'}.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          className="stu-clay-reminder-btn"
+                          onClick={() => setActiveMenu('Sessions')}
+                        >
+                          Open Sessions
+                        </button>
+                      </div>
+
+                      <div className="stu-clay-encourage">
+                        <h3>You&apos;re doing great! 🌟</h3>
+                        <p>
+                          {totalCompletedSessions > 0
+                            ? `You've completed ${totalCompletedSessions} class${totalCompletedSessions === 1 ? '' : 'es'} so far. Keep up the steady momentum!`
+                            : 'Your learning journey is ready. Join your scheduled classes to start progressing!'}
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                ) : (
-                  <div className="stu-empty-state">
-                    <div className="stu-empty-icon">📚</div>
-                    <h3>No Subjects Enrolled</h3>
-                    <p>No tuition sessions have been assigned yet.</p>
+
+                  {/* Quick Subject Cards */}
+                  <div className="stu-section-heading">
+                    <div>
+                      <h2>My Tuition Subjects</h2>
+                      <p>Your enrolled subjects and progress</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="stu-text-button"
+                      onClick={() => setActiveMenu('My Subjects')}
+                    >
+                      View All →
+                    </button>
                   </div>
-                )}
-              </section>
-            )}
+
+                  {enrollments.length > 0 ? (
+                    <div className="stu-subjects-grid">
+                      {enrollments.map((enrollment) => {
+                        const total = Number(enrollment.sessionCount || enrollment.total_sessions || 0);
+                        const completed = getCompletedCountForEnrollment(enrollment);
+                        const remaining = Math.max(0, total - completed);
+                        const progress = total > 0 ? Math.min(100, parseFloat(((completed / total) * 100).toFixed(2))) : 0;
+
+                        return (
+                          <div className="stu-subject-card" key={enrollment.id}>
+                            <div className="stu-subject-card-top">
+                              <div className="stu-subject-icon">▧</div>
+                              <span className="stu-subject-badge">{completed}/{total}</span>
+                            </div>
+                            <h3>{getSubjectName(enrollment)}</h3>
+                            <p className="stu-subject-teacher">Teacher: {getTeacherName(enrollment)}</p>
+                            <div className="stu-mini-progress-container">
+                              <div className="stu-mini-progress-track">
+                                <div className="stu-mini-progress-fill" style={{ width: `${progress}%` }} />
+                              </div>
+                              <span>{progress}%</span>
+                            </div>
+                            <div className="stu-subject-stats">
+                              <span>✓ {completed} done</span>
+                              <span>⧖ {remaining} left</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="stu-empty-state">
+                      <div className="stu-empty-icon">📚</div>
+                      <h3>No Subjects Enrolled</h3>
+                      <p>No tuition sessions have been assigned yet.</p>
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
 
             {/* =================== SESSIONS (Redesigned with Tabs) =================== */}
             {activeMenu === 'Sessions' && (

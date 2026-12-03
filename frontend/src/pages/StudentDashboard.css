@@ -1,29 +1,31 @@
 /* ==========================================================================
-   TUTAS LMS – STUDENT DASHBOARD (Redesigned to match Admin Sessions style)
+   TUTAS LMS – STUDENT DASHBOARD (Pastel Clay Dashboard Theme)
    ========================================================================== */
 
-/* ===== CSS Variables (Student Theme — Green Accent) ===== */
+/* ===== CSS Variables (Pastel Clay Theme) ===== */
 :root {
-  --stu-primary: #174c38;
-  --stu-primary-light: #d9f2e4;
-  --stu-primary-ultra-light: #f0faf4;
-  --stu-primary-dark: #103b2b;
-  --stu-accent: #23945c;
-  --stu-accent-light: #dcfce7;
+  --stu-primary: #5b3ec4;
+  --stu-primary-light: #ffffff;
+  --stu-primary-ultra-light: #f4f0ff;
+  --stu-primary-dark: #43289f;
+  --stu-sidebar-top: #cfc2f8;
+  --stu-sidebar-bottom: #bfb0f2;
+  --stu-accent: #6d4aff;
+  --stu-accent-light: #efeaff;
   --stu-white: #ffffff;
-  --stu-bg: #f5f8f6;
-  --stu-text-dark: #1e293b;
-  --stu-text-medium: #475569;
-  --stu-text-muted: #94a3b8;
-  --stu-card-border: #e7eee9;
-  --stu-inner-box: #f8faf9;
-  --stu-inner-border: #e2e8f0;
-  --stu-radius-sm: 8px;
-  --stu-radius-md: 10px;
-  --stu-radius-lg: 14px;
+  --stu-bg: #faf7f5;
+  --stu-text-dark: #251d3a;
+  --stu-text-medium: #52486b;
+  --stu-text-muted: #8b82a3;
+  --stu-card-border: #f0eaf7;
+  --stu-inner-box: #fbf9fe;
+  --stu-inner-border: #ece5f6;
+  --stu-radius-sm: 10px;
+  --stu-radius-md: 14px;
+  --stu-radius-lg: 20px;
   --stu-radius-pill: 9999px;
-  --stu-shadow-sm: 0 1px 3px rgba(28, 65, 45, 0.06);
-  --stu-shadow-md: 0 4px 16px rgba(28, 65, 45, 0.09);
+  --stu-shadow-sm: 0 4px 14px rgba(91, 62, 196, 0.06);
+  --stu-shadow-md: 0 10px 26px rgba(91, 62, 196, 0.11);
   --stu-transition: all 0.2s ease;
 }
 
@@ -36,12 +38,12 @@
   color: var(--stu-text-dark);
 }
 
-/* ===== Sidebar ===== */
+/* ===== Sidebar (Soft Pastel Lavender Clay) ===== */
 .student-sidebar {
-  width: 250px;
+  width: 245px;
   flex-shrink: 0;
-  background: linear-gradient(180deg, var(--stu-primary) 0%, var(--stu-primary-dark) 100%);
-  color: var(--stu-white);
+  background: linear-gradient(180deg, var(--stu-sidebar-top) 0%, var(--stu-sidebar-bottom) 100%);
+  color: #36256b;
   padding: 0;
   box-sizing: border-box;
   display: flex;
@@ -50,39 +52,43 @@
   top: 0;
   height: 100vh;
   overflow-y: auto;
+  box-shadow: 4px 0 24px rgba(105, 80, 175, 0.08);
 }
 
 .stu-logo {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 24px 20px 8px;
+  padding: 24px 20px 10px;
 }
 
 .stu-logo-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.15);
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
-  color: var(--stu-white);
+  color: var(--stu-primary);
   flex-shrink: 0;
+  box-shadow: 0 6px 14px rgba(91, 62, 196, 0.18);
 }
 
 .student-sidebar h2 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
+  font-size: 19px;
+  font-weight: 800;
+  color: #2f1f60;
+  letter-spacing: -0.01em;
 }
 
 .student-role {
-  color: rgba(255, 255, 255, 0.6);
+  color: #5b4799;
   font-size: 12px;
+  font-weight: 600;
   margin: 2px 0 0;
 }
 
@@ -90,18 +96,18 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.4);
-  padding: 20px 20px 8px;
+  color: #6b58a8;
+  padding: 18px 20px 8px;
   margin: 0;
 }
 
 .stu-nav {
   list-style: none;
   margin: 0;
-  padding: 0 12px;
+  padding: 0 14px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 
 .stu-nav li {
@@ -111,31 +117,31 @@
 .student-menu {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   width: 100%;
   box-sizing: border-box;
   border: none;
   background: transparent;
-  color: rgba(255, 255, 255, 0.75);
+  color: #42307a;
   padding: 11px 14px;
   text-align: left;
-  border-radius: var(--stu-radius-sm);
+  border-radius: 14px;
   cursor: pointer;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   transition: var(--stu-transition);
 }
 
 .student-menu:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--stu-white);
+  background: rgba(255, 255, 255, 0.45);
+  color: #2f1f60;
 }
 
 .student-menu.active {
-  background: var(--stu-primary-light);
+  background: #ffffff;
   color: var(--stu-primary);
-  font-weight: 600;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(91, 62, 196, 0.16);
 }
 
 .stu-nav-icon {
@@ -146,8 +152,8 @@
 
 .stu-sidebar-bottom {
   margin-top: auto;
-  padding: 16px 16px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
 }
 
 .stu-sidebar-user {
@@ -158,17 +164,18 @@
 }
 
 .stu-avatar-sm {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.15);
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
-  font-weight: 700;
-  color: var(--stu-white);
+  font-weight: 800;
+  color: var(--stu-primary);
   flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(91, 62, 196, 0.12);
 }
 
 .stu-sidebar-user-info {
@@ -179,7 +186,7 @@
 
 .stu-sidebar-user-info strong {
   font-size: 13px;
-  color: var(--stu-white);
+  color: #2f1f60;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -187,28 +194,29 @@
 
 .stu-sidebar-user-info span {
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.5);
+  color: #5b4799;
 }
 
 .stu-logout-btn {
   width: 100%;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 9px 14px;
-  border-radius: var(--stu-radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: transparent;
-  color: rgba(255, 255, 255, 0.7);
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: none;
+  background: rgba(255, 255, 255, 0.72);
+  color: #4a2e8f;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 700;
   cursor: pointer;
   transition: var(--stu-transition);
 }
 
 .stu-logout-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--stu-white);
+  background: #ffffff;
+  color: #dc2626;
 }
 
 /* ===== Main Content ===== */
@@ -1633,5 +1641,274 @@
     width: 56px;
     height: 56px;
     font-size: 22px;
+  }
+}
+
+/* ==========================================================================
+   PASTEL CLAY BENTO OVERVIEW (Reference Design)
+   ========================================================================== */
+.stu-clay-bento {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.stu-clay-top-row {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr 1fr;
+  gap: 16px;
+}
+
+.stu-clay-greeting {
+  background: linear-gradient(135deg, #fde8e1 0%, #fbd8ce 100%);
+  border-radius: 22px;
+  padding: 22px 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 10px 24px rgba(236, 152, 128, 0.18), inset 0 2px 4px rgba(255, 255, 255, 0.7);
+}
+
+.stu-clay-avatar-badge {
+  width: 68px;
+  height: 68px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #ffffff 0%, #fff3ef 100%);
+  color: #5b3ec4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 800;
+  flex-shrink: 0;
+  box-shadow: 0 8px 18px rgba(91, 62, 196, 0.14);
+}
+
+.stu-clay-greeting h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #2f1f60;
+}
+
+.stu-clay-greeting p {
+  margin: 0;
+  font-size: 13px;
+  color: #6b4e4b;
+  line-height: 1.45;
+}
+
+.stu-clay-kpi {
+  border-radius: 22px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: var(--stu-transition);
+  box-shadow: 0 8px 20px rgba(91, 62, 196, 0.08), inset 0 2px 4px rgba(255, 255, 255, 0.75);
+}
+
+.stu-clay-kpi:hover {
+  transform: translateY(-3px);
+}
+
+.stu-clay-kpi.lavender {
+  background: linear-gradient(160deg, #f3efff 0%, #e7dfff 100%);
+}
+.stu-clay-kpi.peach {
+  background: linear-gradient(160deg, #fff1eb 0%, #ffe3d7 100%);
+}
+.stu-clay-kpi.mint {
+  background: linear-gradient(160deg, #ecfaf2 0%, #d9f5e6 100%);
+}
+
+.stu-clay-kpi-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--stu-text-medium);
+}
+
+.stu-clay-kpi-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
+}
+
+.stu-clay-kpi-icon.lavender { background: linear-gradient(135deg, #8b6ff7, #6d4aff); }
+.stu-clay-kpi-icon.peach { background: linear-gradient(135deg, #fb8c6f, #f26b4a); }
+.stu-clay-kpi-icon.mint { background: linear-gradient(135deg, #43c586, #24a869); }
+
+.stu-clay-kpi-value {
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--stu-text-dark);
+  line-height: 1;
+}
+
+.stu-clay-kpi-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--stu-text-muted);
+}
+
+/* Middle Row: Subject Activity + Upcoming Tasks */
+.stu-clay-mid-row {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 16px;
+}
+
+.stu-clay-panel {
+  background: #ffffff;
+  border-radius: 22px;
+  padding: 20px 22px;
+  border: 1px solid var(--stu-card-border);
+  box-shadow: var(--stu-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stu-clay-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stu-clay-panel-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--stu-text-dark);
+}
+
+.stu-clay-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stu-clay-task-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  background: #faf8ff;
+  border: 1px solid #efe9fc;
+  border-radius: 14px;
+}
+
+.stu-clay-task-info strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--stu-text-dark);
+}
+
+.stu-clay-task-info span {
+  font-size: 11.5px;
+  color: var(--stu-text-muted);
+}
+
+/* Bottom Row: Progress Donut + Reminder + Encouragement */
+.stu-clay-bottom-row {
+  display: grid;
+  grid-template-columns: 1.3fr 0.85fr 1fr;
+  gap: 16px;
+}
+
+.stu-clay-donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.stu-clay-reminder {
+  background: linear-gradient(160deg, #efeaff 0%, #e4dcff 100%);
+  border-radius: 22px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 8px 20px rgba(91, 62, 196, 0.1), inset 0 2px 4px rgba(255, 255, 255, 0.75);
+}
+
+.stu-clay-reminder h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #36256b;
+}
+
+.stu-clay-reminder p {
+  margin: 0;
+  font-size: 13px;
+  color: #554291;
+  line-height: 1.45;
+}
+
+.stu-clay-reminder-btn {
+  align-self: flex-start;
+  padding: 9px 18px;
+  border-radius: 9999px;
+  border: none;
+  background: linear-gradient(135deg, #7c5dfa, #5b3ec4);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(91, 62, 196, 0.28);
+}
+
+.stu-clay-encourage {
+  background: linear-gradient(160deg, #fff6db 0%, #ffedc2 100%);
+  border-radius: 22px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 8px 20px rgba(217, 165, 45, 0.12), inset 0 2px 4px rgba(255, 255, 255, 0.75);
+}
+
+.stu-clay-encourage h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #5c4308;
+}
+
+.stu-clay-encourage p {
+  margin: 0;
+  font-size: 13px;
+  color: #7c5f18;
+  line-height: 1.45;
+}
+
+@media (max-width: 1150px) {
+  .stu-clay-top-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .stu-clay-mid-row,
+  .stu-clay-bottom-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 650px) {
+  .stu-clay-top-row {
+    grid-template-columns: 1fr;
   }
 }
