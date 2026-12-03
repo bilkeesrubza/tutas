@@ -1836,107 +1836,420 @@ function AdminDashboard({
         {/* ===================================================================
             PAGE VIEW: HOME (Overview)
             =================================================================== */}
-        {activeMenu === 'Home' && (
-          <div className="alb-section-card">
-            <div className="alb-home-banner">
-              <div>
-                <h2>Welcome to Tutas LMS</h2>
-                <p>
-                  Centralized academic management, session tracking, tutor scheduling, and student
-                  wallet balances.
-                </p>
+        {activeMenu === 'Home' && (() => {
+          const totalClasses = scheduledClasses.length;
+          const completedClassesCount = scheduledClasses.filter(
+            (c) => c.status?.toLowerCase() === 'completed'
+          ).length;
+          const completionRate =
+            totalClasses > 0
+              ? Math.round((completedClassesCount / totalClasses) * 100)
+              : 0;
+
+          // Subject distribution from real subjects + normalizedSessions
+          const subjectColors = ['#1b365d', '#3b82f6', '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6'];
+          const subjectBreakdown = subjects.map((sub, idx) => {
+            const subSessions = normalizedSessions.filter(
+              (s) => String(s.subjectName).toLowerCase() === String(sub.name).toLowerCase()
+            );
+            const enrolledStudentsCount = students.filter((st) =>
+              (st.enrollments || []).some(
+                (en) => String(en.subject) === String(sub.id) || String(en.subject?.id) === String(sub.id)
+              )
+            ).length;
+            const completedSub = subSessions.filter((s) => s.status === 'completed').length;
+            const activeSub = subSessions.filter((s) => s.status !== 'completed').length;
+            return {
+              id: sub.id,
+              name: sub.name,
+              count: subSessions.length,
+              enrolledStudentsCount,
+              completedSub,
+              activeSub,
+              color: subjectColors[idx % subjectColors.length],
+            };
+          });
+          const totalSubSessions = subjectBreakdown.reduce((sum, s) => sum + s.count, 0);
+
+          // Bar chart data from real tabCounts
+          const barItems = [
+            { label: 'Active', value: tabCounts['Active'] || 0, color: '#3b82f6' },
+            { label: 'Upcoming', value: tabCounts['Upcoming'] || 0, color: '#8b5cf6' },
+            { label: 'Pending', value: tabCounts['Pending'] || 0, color: '#f59e0b' },
+            { label: 'Completed', value: tabCounts['Completed'] || 0, color: '#10b981' },
+            { label: 'Low Bal', value: tabCounts['Low Balance'] || 0, color: '#f43f5e' },
+          ];
+          const maxBarVal = Math.max(1, ...barItems.map((b) => b.value));
+
+          const todayFormatted = new Date().toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          });
+
+          // SVG Donut segments
+          const donutRadius = 48;
+          const donutCircumference = 2 * Math.PI * donutRadius;
+          let cumulativePct = 0;
+
+          // Gauge ring
+          const gaugeRadius = 52;
+          const gaugeCircumference = 2 * Math.PI * gaugeRadius;
+          const gaugeOffset = gaugeCircumference * (1 - completionRate / 100);
+
+          return (
+            <div className="tutas-home-wrap">
+              {/* Greeting Header */}
+              <div className="tutas-home-header">
+                <div>
+                  <h2>Welcome to Tutas LMS</h2>
+                  <p>Here&apos;s your academic and class management overview for today</p>
+                </div>
+                <div className="tutas-home-header-right">
+                  <span className="tutas-date-pill">📅 {todayFormatted}</span>
+                  <button
+                    type="button"
+                    className="alb-request-btn"
+                    onClick={() => handleSelectMenu('Sessions')}
+                  >
+                    View Live Sessions →
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                className="alb-request-btn"
-                style={{ padding: '12px 24px', fontSize: '14px' }}
-                onClick={() => handleSelectMenu('Sessions')}
-              >
-                View Live Sessions →
-              </button>
+
+              {/* 5 Pastel Summary KPI Cards */}
+              <div className="tutas-kpi-row">
+                <div
+                  className="tutas-kpi-card pastel-blue"
+                  onClick={() => handleSelectMenu('Sessions')}
+                >
+                  <div className="tutas-kpi-top">
+                    <div className="tutas-kpi-icon blue">📅</div>
+                    <span className="tutas-kpi-label">Scheduled Classes</span>
+                  </div>
+                  <div className="tutas-kpi-value">{scheduledClasses.length}</div>
+                  <div className="tutas-kpi-sub">Total sessions</div>
+                </div>
+
+                <div
+                  className="tutas-kpi-card pastel-green"
+                  onClick={() => {
+                    setActiveSessionTab('Active');
+                    handleSelectMenu('Sessions');
+                  }}
+                >
+                  <div className="tutas-kpi-top">
+                    <div className="tutas-kpi-icon green">✓</div>
+                    <span className="tutas-kpi-label">Active Sessions</span>
+                  </div>
+                  <div className="tutas-kpi-value">{tabCounts['Active'] || 0}</div>
+                  <div className="tutas-kpi-sub">Ready &amp; ongoing</div>
+                </div>
+
+                <div
+                  className="tutas-kpi-card pastel-rose"
+                  onClick={() => {
+                    handleSelectMenu('Users');
+                    setUsersSubTab('students');
+                  }}
+                >
+                  <div className="tutas-kpi-top">
+                    <div className="tutas-kpi-icon rose">🎓</div>
+                    <span className="tutas-kpi-label">Total Students</span>
+                  </div>
+                  <div className="tutas-kpi-value">{students.length}</div>
+                  <div className="tutas-kpi-sub">Enrolled learners</div>
+                </div>
+
+                <div
+                  className="tutas-kpi-card pastel-amber"
+                  onClick={() => {
+                    handleSelectMenu('Users');
+                    setUsersSubTab('teachers');
+                  }}
+                >
+                  <div className="tutas-kpi-top">
+                    <div className="tutas-kpi-icon amber">👨‍🏫</div>
+                    <span className="tutas-kpi-label">Total Teachers</span>
+                  </div>
+                  <div className="tutas-kpi-value">{teachers.length}</div>
+                  <div className="tutas-kpi-sub">Active instructors</div>
+                </div>
+
+                <div
+                  className="tutas-kpi-card pastel-lavender"
+                  onClick={() => handleSelectMenu('Wallet')}
+                >
+                  <div className="tutas-kpi-top">
+                    <div className="tutas-kpi-icon lavender">💳</div>
+                    <span className="tutas-kpi-label">Wallet Pool</span>
+                  </div>
+                  <div className="tutas-kpi-value">
+                    ₹{totalWalletMonetaryValue.toLocaleString('en-IN')}
+                  </div>
+                  <div className="tutas-kpi-sub">{totalRemainingCredits} credits left</div>
+                </div>
+              </div>
+
+              {/* Middle Analytics Row */}
+              <div className="tutas-analytics-row">
+                {/* Panel 1: Classes by Subject Donut */}
+                <div className="tutas-panel-card">
+                  <div className="tutas-panel-head">
+                    <h3>Classes by Subject</h3>
+                    <span className="tutas-panel-sub">{subjects.length} subjects</span>
+                  </div>
+
+                  {subjectBreakdown.length === 0 ? (
+                    <div className="alb-empty-state" style={{ padding: '24px' }}>
+                      <p>No subjects added yet.</p>
+                    </div>
+                  ) : (
+                    <div className="tutas-donut-wrap">
+                      <svg width="130" height="130" viewBox="0 0 130 130">
+                        <circle
+                          cx="65"
+                          cy="65"
+                          r={donutRadius}
+                          fill="transparent"
+                          stroke="#efeae0"
+                          strokeWidth="16"
+                        />
+                        {totalSubSessions > 0 &&
+                          subjectBreakdown.map((item) => {
+                            if (item.count === 0) return null;
+                            const pct = item.count / totalSubSessions;
+                            const dash = pct * donutCircumference;
+                            const offset = -cumulativePct * donutCircumference;
+                            cumulativePct += pct;
+                            return (
+                              <circle
+                                key={item.id}
+                                cx="65"
+                                cy="65"
+                                r={donutRadius}
+                                fill="transparent"
+                                stroke={item.color}
+                                strokeWidth="16"
+                                strokeDasharray={`${dash} ${donutCircumference}`}
+                                strokeDashoffset={offset}
+                                transform="rotate(-90 65 65)"
+                              />
+                            );
+                          })}
+                        <text
+                          x="65"
+                          y="62"
+                          textAnchor="middle"
+                          fontSize="18"
+                          fontWeight="800"
+                          fill="#182230"
+                        >
+                          {totalSubSessions}
+                        </text>
+                        <text
+                          x="65"
+                          y="78"
+                          textAnchor="middle"
+                          fontSize="10"
+                          fontWeight="600"
+                          fill="#667085"
+                        >
+                          Classes
+                        </text>
+                      </svg>
+
+                      <div className="tutas-donut-legend">
+                        {subjectBreakdown.slice(0, 5).map((item) => {
+                          const pct =
+                            totalSubSessions > 0
+                              ? Math.round((item.count / totalSubSessions) * 100)
+                              : 0;
+                          return (
+                            <div className="tutas-legend-item" key={item.id}>
+                              <div className="tutas-legend-left">
+                                <span
+                                  className="tutas-legend-dot"
+                                  style={{ background: item.color }}
+                                />
+                                <span>{item.name}</span>
+                              </div>
+                              <strong>{pct}%</strong>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Panel 2: Session Status Overview Bar Chart */}
+                <div className="tutas-panel-card">
+                  <div className="tutas-panel-head">
+                    <h3>Session Status Overview</h3>
+                    <span className="tutas-panel-sub">Live breakdown</span>
+                  </div>
+
+                  <div className="tutas-bars-wrap">
+                    {barItems.map((bar) => {
+                      const heightPct = Math.max(8, Math.round((bar.value / maxBarVal) * 100));
+                      return (
+                        <div className="tutas-bar-col" key={bar.label}>
+                          <span className="tutas-bar-value">{bar.value}</span>
+                          <div
+                            className="tutas-bar-fill"
+                            style={{
+                              height: `${heightPct}%`,
+                              background: bar.color,
+                            }}
+                          />
+                          <span className="tutas-bar-label">{bar.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Panel 3: Quick Status Summary */}
+                <div className="tutas-panel-card">
+                  <div className="tutas-panel-head">
+                    <h3>Session Queue</h3>
+                  </div>
+
+                  <div className="tutas-action-list">
+                    <div className="tutas-action-row">
+                      <span>Upcoming Sessions</span>
+                      <strong>{tabCounts['Upcoming'] || 0}</strong>
+                    </div>
+                    <div className="tutas-action-row">
+                      <span>Pending Action</span>
+                      <strong>{tabCounts['Pending'] || 0}</strong>
+                    </div>
+                    <div className="tutas-action-row">
+                      <span>Completed Classes</span>
+                      <strong>{tabCounts['Completed'] || 0}</strong>
+                    </div>
+                    <div className="tutas-action-row">
+                      <span>Low Balance Alerts</span>
+                      <strong>{tabCounts['Low Balance'] || 0}</strong>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="alb-request-btn"
+                    style={{ width: '100%' }}
+                    onClick={() => handleSelectMenu('Sessions')}
+                  >
+                    View All Sessions
+                  </button>
+                </div>
+              </div>
+
+              {/* Bottom Row: Subject Overview Table + Completion Rate */}
+              <div className="tutas-bottom-row">
+                <div className="tutas-panel-card">
+                  <div className="tutas-panel-head">
+                    <h3>Subject &amp; Enrollment Overview</h3>
+                    <button
+                      type="button"
+                      className="alb-btn-secondary"
+                      style={{ padding: '6px 12px', fontSize: '12px' }}
+                      onClick={() => handleSelectMenu('Batches')}
+                    >
+                      Manage Subjects
+                    </button>
+                  </div>
+
+                  {subjectBreakdown.length === 0 ? (
+                    <div className="alb-empty-state" style={{ padding: '24px' }}>
+                      <p>No subjects configured yet.</p>
+                    </div>
+                  ) : (
+                    <table className="alb-table">
+                      <thead>
+                        <tr>
+                          <th>Subject</th>
+                          <th>Students</th>
+                          <th>Total Classes</th>
+                          <th>Active</th>
+                          <th>Completed</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {subjectBreakdown.map((sub) => (
+                          <tr key={sub.id}>
+                            <td>
+                              <strong>{sub.name}</strong>
+                            </td>
+                            <td>{sub.enrolledStudentsCount}</td>
+                            <td>{sub.count}</td>
+                            <td>{sub.activeSub}</td>
+                            <td>{sub.completedSub}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+
+                <div className="tutas-panel-card">
+                  <div className="tutas-panel-head">
+                    <h3>Completion Rate</h3>
+                  </div>
+
+                  <div className="tutas-gauge-wrap">
+                    <svg width="140" height="140" viewBox="0 0 140 140">
+                      <circle
+                        cx="70"
+                        cy="70"
+                        r={gaugeRadius}
+                        fill="transparent"
+                        stroke="#ebe7de"
+                        strokeWidth="14"
+                      />
+                      <circle
+                        cx="70"
+                        cy="70"
+                        r={gaugeRadius}
+                        fill="transparent"
+                        stroke="#1b365d"
+                        strokeWidth="14"
+                        strokeLinecap="round"
+                        strokeDasharray={gaugeCircumference}
+                        strokeDashoffset={gaugeOffset}
+                        transform="rotate(-90 70 70)"
+                      />
+                      <text
+                        x="70"
+                        y="68"
+                        textAnchor="middle"
+                        fontSize="24"
+                        fontWeight="800"
+                        fill="#182230"
+                      >
+                        {completionRate}%
+                      </text>
+                      <text
+                        x="70"
+                        y="86"
+                        textAnchor="middle"
+                        fontSize="11"
+                        fontWeight="600"
+                        fill="#667085"
+                      >
+                        Overall
+                      </text>
+                    </svg>
+                    <p style={{ margin: 0, fontSize: '12.5px', color: '#667085', textAlign: 'center' }}>
+                      {completedClassesCount} of {totalClasses} scheduled classes completed
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
-
-            <div className="alb-wallet-kpi-grid">
-              <div
-                className="alb-wallet-kpi-card"
-                onClick={() => handleSelectMenu('Sessions')}
-                style={{ cursor: 'pointer' }}
-              >
-                <div
-                  className="alb-wallet-kpi-icon"
-                  style={{ background: '#f5eaf8', color: '#79288a' }}
-                >
-                  📅
-                </div>
-                <div className="alb-wallet-kpi-info">
-                  <h4>Total Scheduled Classes</h4>
-                  <h3>{scheduledClasses.length}</h3>
-                  <p>View sessions</p>
-                </div>
-              </div>
-
-              <div
-                className="alb-wallet-kpi-card"
-                onClick={() => {
-                  setActiveMenu('Users');
-                  setUsersSubTab('students');
-                }}
-                style={{ cursor: 'pointer' }}
-              >
-                <div
-                  className="alb-wallet-kpi-icon"
-                  style={{ background: '#ecfdf5', color: '#059669' }}
-                >
-                  🎓
-                </div>
-                <div className="alb-wallet-kpi-info">
-                  <h4>Total Students</h4>
-                  <h3>{students.length}</h3>
-                  <p>Enrolled learners</p>
-                </div>
-              </div>
-
-              <div
-                className="alb-wallet-kpi-card"
-                onClick={() => {
-                  setActiveMenu('Users');
-                  setUsersSubTab('teachers');
-                }}
-                style={{ cursor: 'pointer' }}
-              >
-                <div
-                  className="alb-wallet-kpi-icon"
-                  style={{ background: '#fef3c7', color: '#b45309' }}
-                >
-                  👨‍🏫
-                </div>
-                <div className="alb-wallet-kpi-info">
-                  <h4>Total Teachers</h4>
-                  <h3>{teachers.length}</h3>
-                  <p>Active instructors</p>
-                </div>
-              </div>
-
-              <div
-                className="alb-wallet-kpi-card"
-                onClick={() => handleSelectMenu('Wallet')}
-                style={{ cursor: 'pointer' }}
-              >
-                <div
-                  className="alb-wallet-kpi-icon"
-                  style={{ background: '#eff6ff', color: '#2563eb' }}
-                >
-                  💳
-                </div>
-                <div className="alb-wallet-kpi-info">
-                  <h4>Total Wallet Pool</h4>
-                  <h3>₹{totalWalletMonetaryValue.toLocaleString('en-IN')}</h3>
-                  <p>{totalRemainingCredits} remaining sessions</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ===================================================================
             PAGE VIEW: USERS (Students & Teachers Management)
