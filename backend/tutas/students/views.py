@@ -1,5 +1,7 @@
-from rest_framework import viewsets
+from django.db import transaction
+from rest_framework import status, viewsets
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.response import Response
 from .models import Student
 from .serializers import StudentSerializer
 
@@ -26,3 +28,17 @@ class StudentViewSet(viewsets.ModelViewSet):
                 enrollments__teacher=user.teacher_profile
             ).distinct()
         return Student.objects.none()
+
+    def destroy(self, request, *args, **kwargs):
+        """
+        Delete a student and all directly related student-specific records
+        (enrollments, scheduled classes, class reports, attendance, and the
+        student's User account) without affecting shared teachers or subjects.
+        """
+        instance = self.get_object()
+        with transaction.atomic():
+            user = instance.user
+            instance.delete()
+            if user:
+                user.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
