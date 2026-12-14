@@ -19,12 +19,17 @@ class TeacherViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not user or not user.is_authenticated:
             return Teacher.objects.none()
+        base_qs = (
+            Teacher.objects.select_related('user')
+            .prefetch_related('subjects')
+            .order_by('-id')
+        )
         if user.is_staff or getattr(user, 'role', '') == 'admin':
-            return Teacher.objects.all()
+            return base_qs
         if hasattr(user, 'teacher_profile'):
-            return Teacher.objects.filter(user=user)
+            return base_qs.filter(user=user)
         if hasattr(user, 'student_profile'):
-            return Teacher.objects.filter(
+            return base_qs.filter(
                 enrollments__student=user.student_profile
             ).distinct()
         return Teacher.objects.none()

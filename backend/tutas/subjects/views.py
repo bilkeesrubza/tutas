@@ -5,7 +5,7 @@ from .serializers import SubjectSerializer
 
 
 class SubjectViewSet(viewsets.ModelViewSet):
-    queryset = Subject.objects.all()
+    queryset = Subject.objects.all().order_by('name', 'id')
     serializer_class = SubjectSerializer
 
     def get_permissions(self):

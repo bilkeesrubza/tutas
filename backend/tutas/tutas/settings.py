@@ -21,16 +21,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('SECRET_KEY', 'hxx*ry68y0@qahl=u9d@9=$l&5@_)8%#r&l^2@_63)r#xgtdp=')
-
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = os.getenv('SECRET_KEY', 'hxx*ry68y0@qahl=u9d@9=$l&5@_)8%#r&l^2@_63)r#xgtdp=')
+
 ALLOWED_HOSTS = os.getenv(
     'ALLOWED_HOSTS',
-    'localhost,127.0.0.1'
+    'localhost,127.0.0.1,tutas.onrender.com'
 ).split(',')
 
 # Application definition
@@ -154,4 +153,6 @@ MAILERS = {
 }
 CORS_ALLOWED_ORIGINS = [
     "https://tutas-frontend.onrender.com",
-            ]
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]

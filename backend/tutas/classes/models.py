@@ -15,7 +15,7 @@ class ScheduledClass(models.Model):
         related_name='scheduled_classes'
     )
 
-    scheduled_date = models.DateField()
+    scheduled_date = models.DateField(db_index=True)
     start_time = models.TimeField()
     end_time = models.TimeField()
 
@@ -24,7 +24,8 @@ class ScheduledClass(models.Model):
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default='scheduled'
+        default='scheduled',
+        db_index=True,
     )
 
     created_at = models.DateTimeField(auto_now_add=True)

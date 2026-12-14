@@ -19,12 +19,13 @@ class StudentViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not user or not user.is_authenticated:
             return Student.objects.none()
+        base_qs = Student.objects.select_related('user').order_by('-id')
         if user.is_staff or getattr(user, 'role', '') == 'admin':
-            return Student.objects.all()
+            return base_qs
         if hasattr(user, 'student_profile'):
-            return Student.objects.filter(user=user)
+            return base_qs.filter(user=user)
         if hasattr(user, 'teacher_profile'):
-            return Student.objects.filter(
+            return base_qs.filter(
                 enrollments__teacher=user.teacher_profile
             ).distinct()
         return Student.objects.none()

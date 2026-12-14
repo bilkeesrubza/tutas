@@ -10,5 +10,8 @@ class EnrollmentSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
     def get_completed_sessions_count(self, obj):
-        """Count scheduled classes with status='completed' for this enrollment."""
+        """Return pre-annotated completed count when available, else query cleanly."""
+        annotated = getattr(obj, 'completed_count_annotated', None)
+        if annotated is not None:
+            return annotated
         return obj.scheduled_classes.filter(status='completed').count()

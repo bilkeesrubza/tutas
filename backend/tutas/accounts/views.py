@@ -84,6 +84,8 @@ class ChatContactsView(APIView):
         contacts = (
             User.objects.exclude(id=request.user.id)
             .filter(role__in=['student', 'teacher', 'admin'])
+            .select_related('student_profile', 'teacher_profile')
+            .prefetch_related('teacher_profile__subjects')
             .order_by('role', 'first_name', 'username')
         )
 
